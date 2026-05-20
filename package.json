@@ -9,7 +9,10 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "setup": "npm install && npm install --prefix server",
+    "typecheck:server": "npm run typecheck --prefix server",
+    "dev:server": "npm run dev --prefix server"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
