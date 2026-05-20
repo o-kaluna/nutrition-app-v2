@@ -15,5 +15,8 @@
   { "id": "14", "name": "Almonds" },
   { "id": "15", "name": "Whey protein" },
   { "id": "16", "name": "Milk, whole 3.2%" },
-  { "id": "17", "name": "White rice, dry" }
+  { "id": "17", "name": "White rice, dry" },
+  { "id": "18", "name": "Milk 2.5%" },
+  { "id": "19", "name": "Milk 1%" },
+  { "id": "20", "name": "Apricot" }
 ]

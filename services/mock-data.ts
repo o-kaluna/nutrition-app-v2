@@ -31,6 +31,9 @@ export const mockFoods: FoodItem[] = [
   { id: '15', name: 'Whey protein', brand: 'Generic', caloriesPer100g: 400, proteinPer100g: 80, fatPer100g: 7, carbsPer100g: 8, defaultServingLabel: 'scoop', defaultServingGrams: 30, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
   { id: '16', name: 'Milk, whole 3.2%', brand: 'Generic', caloriesPer100g: 61, proteinPer100g: 3.2, fatPer100g: 3.2, carbsPer100g: 4.8, defaultServingLabel: 'glass', defaultServingGrams: 250, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
   { id: '17', name: 'White rice, dry', brand: 'Generic', caloriesPer100g: 365, proteinPer100g: 7, fatPer100g: 0.7, carbsPer100g: 80, defaultServingLabel: 'cup', defaultServingGrams: 90, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
+  { id: '18', name: 'Milk 2.5%', brand: 'Generic', caloriesPer100g: 52, proteinPer100g: 2.8, fatPer100g: 2.5, carbsPer100g: 4.7, defaultServingLabel: 'glass', defaultServingGrams: 250, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
+  { id: '19', name: 'Milk 1%', brand: 'Generic', caloriesPer100g: 42, proteinPer100g: 3.0, fatPer100g: 1.0, carbsPer100g: 4.8, defaultServingLabel: 'glass', defaultServingGrams: 250, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
+  { id: '20', name: 'Apricot', brand: 'Generic', caloriesPer100g: 48, proteinPer100g: 1.4, fatPer100g: 0.4, carbsPer100g: 11.1, defaultServingLabel: 'piece', defaultServingGrams: 50, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
 ];
 
 // ---------------------------------------------------------------------------

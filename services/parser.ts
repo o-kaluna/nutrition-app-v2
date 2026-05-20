@@ -117,6 +117,7 @@ export const ALIASES: Record<string, string[]> = {
   '15': ['whey', 'protein', 'протеин'],
   '16': ['milk', 'молоко', 'молока', 'молоку'],
   '17': ['rice', 'рис', 'рисом'],
+  '20': ['apricot', 'apricots', 'абрикос', 'абрикоса', 'абрикоси', 'абрикосів'],
 };
 
 // ─── Cook-state vocabulary ───────────────────────────────────────────────────
@@ -261,35 +262,64 @@ function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
     .sort((a, b) => b.score - a.score)[0].food;
 }
 
+// ─── Fat-percent variant selector ───────────────────────────────────────────
+// When the user appends a fat-percent hint (e.g. "молоко 500 2.5%"), find all
+// mockFoods that share the same base-name word and pick the closest fat match.
+
+function variantByFat(seed: FoodItem, fatPct: number): FoodItem {
+  const baseWord = seed.name.toLowerCase().split(/[\s,]/)[0];
+  const siblings = mockFoods.filter(
+    (f) => f.name.toLowerCase().split(/[\s,]/)[0] === baseWord,
+  );
+  if (siblings.length <= 1) return seed;
+  return siblings.reduce((best, f) =>
+    Math.abs(f.fatPer100g - fatPct) < Math.abs(best.fatPer100g - fatPct) ? f : best,
+  );
+}
+
 // ─── Main segment parser ──────────────────────────────────────────────────────
 
 export function parseMealSegment(raw: string): ParsedSegment {
   const s = raw.trim();
   const sl = s.toLowerCase();
 
+  // ── Pre-pass: extract fat-percent modifier (e.g. "2.5%", "1%") ──────────────
+  // Strip it from the working string so it doesn't confuse quantity parsing.
+  const fatPctMatch = sl.match(/\b(\d+(?:[.,]\d+)?)\s*%/);
+  const fatPct = fatPctMatch ? parseFloat(fatPctMatch[1].replace(',', '.')) : null;
+  const slWork = fatPctMatch
+    ? (sl.slice(0, fatPctMatch.index!) + sl.slice(fatPctMatch.index! + fatPctMatch[0].length)).trim()
+    : sl;
+
+  // Helper: resolve food, then refine by fat% if a modifier was given
+  const resolve = (name: string, state: CookState): FoodItem | null => {
+    const base = resolveFood(name, state);
+    return fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
+  };
+
   // ── Pass 1: explicit unit anywhere in the segment ──────────────────────────
-  const unitMatch = sl.match(QTY_UNIT_RE);
+  const unitMatch = slWork.match(QTY_UNIT_RE);
   if (unitMatch && unitMatch.index !== undefined) {
     const numVal = parseFloat(unitMatch[1].replace(',', '.'));
     const def = UNIT_MAP[unitMatch[2].toLowerCase()];
     if (def && numVal > 0) {
       const amount = Math.round(numVal * def.factor);
       const rawName = (
-        sl.slice(0, unitMatch.index) +
-        sl.slice(unitMatch.index + unitMatch[0].length)
+        slWork.slice(0, unitMatch.index) +
+        slWork.slice(unitMatch.index + unitMatch[0].length)
       ).trim();
       const { state, cleaned } = extractCookState(rawName);
-      return { raw, food: resolveFood(cleaned, state), amount, unit: def.base, cookState: state };
+      return { raw, food: resolve(cleaned, state), amount, unit: def.base, cookState: state };
     }
   }
 
   // ── Pass 2: bare trailing number, heuristic unit assignment ───────────────
-  const bareMatch = sl.match(/(\d+(?:[.,]\d+)?)\s*$/);
+  const bareMatch = slWork.match(/(\d+(?:[.,]\d+)?)\s*$/);
   if (bareMatch && bareMatch.index !== undefined) {
     const numStr = bareMatch[1].replace(',', '.');
     const numVal = parseFloat(numStr);
     if (numVal > 0) {
-      const rawName = sl.slice(0, bareMatch.index).trim();
+      const rawName = slWork.slice(0, bareMatch.index).trim();
       const { state, cleaned } = extractCookState(rawName);
       const isDecimal = numStr.includes('.');
       const isLiquid =
@@ -310,13 +340,13 @@ export function parseMealSegment(raw: string): ParsedSegment {
         amount = Math.round(numVal);
       }
 
-      return { raw, food: resolveFood(cleaned, state), amount, unit, cookState: state };
+      return { raw, food: resolve(cleaned, state), amount, unit, cookState: state };
     }
   }
 
   // ── Pass 3: no number — food only, use default serving ────────────────────
-  const { state, cleaned } = extractCookState(sl);
-  const food = resolveFood(cleaned, state);
+  const { state, cleaned } = extractCookState(slWork);
+  const food = resolve(cleaned, state);
   return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g', cookState: state };
 }
 
