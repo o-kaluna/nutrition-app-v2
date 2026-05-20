@@ -30,6 +30,7 @@ export const mockFoods: FoodItem[] = [
   { id: '14', name: 'Almonds', brand: 'Generic', caloriesPer100g: 579, proteinPer100g: 21.2, fatPer100g: 49.9, carbsPer100g: 21.6, defaultServingLabel: 'handful', defaultServingGrams: 30, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
   { id: '15', name: 'Whey protein', brand: 'Generic', caloriesPer100g: 400, proteinPer100g: 80, fatPer100g: 7, carbsPer100g: 8, defaultServingLabel: 'scoop', defaultServingGrams: 30, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
   { id: '16', name: 'Milk, whole 3.2%', brand: 'Generic', caloriesPer100g: 61, proteinPer100g: 3.2, fatPer100g: 3.2, carbsPer100g: 4.8, defaultServingLabel: 'glass', defaultServingGrams: 250, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
+  { id: '17', name: 'White rice, dry', brand: 'Generic', caloriesPer100g: 365, proteinPer100g: 7, fatPer100g: 0.7, carbsPer100g: 80, defaultServingLabel: 'cup', defaultServingGrams: 90, sourceType: 'manual_seed', sourceName: 'MVP seed', isVerified: false, isFavorite: false },
 ];
 
 // ---------------------------------------------------------------------------

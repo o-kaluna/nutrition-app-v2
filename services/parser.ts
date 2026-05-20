@@ -4,12 +4,14 @@ import type { FoodItem } from '@/stores/types';
 // ─── Public types ─────────────────────────────────────────────────────────────
 
 export type QuantityUnit = 'g' | 'ml';
+export type CookState = 'raw' | 'cooked' | 'unspecified';
 
 export interface ParsedSegment {
   raw: string;
   food: FoodItem | null;
   amount: number;
   unit: QuantityUnit;
+  cookState: CookState;
 }
 
 // ─── Unit map  ────────────────────────────────────────────────────────────────
@@ -114,31 +116,149 @@ export const ALIASES: Record<string, string[]> = {
   '14': ['almond', 'мигдаль'],
   '15': ['whey', 'protein', 'протеин'],
   '16': ['milk', 'молоко', 'молока', 'молоку'],
+  '17': ['rice', 'рис', 'рисом'],
 };
+
+// ─── Cook-state vocabulary ───────────────────────────────────────────────────
+
+const RAW_TERMS = new Set([
+  'сирий', 'сирого', 'сирому', 'сиру', 'сирою', 'сира', 'сире',
+  'сырой', 'сырого', 'сырую', 'сырая', 'сыром',
+  'raw', 'uncooked', 'fresh',
+]);
+
+const COOKED_TERMS = new Set([
+  'варений', 'вареного', 'вареному', 'варену', 'вареною', 'варена', 'варене',
+  'варёный', 'варёного', 'варёную',
+  'готовий', 'готового', 'готову', 'готова',
+  'приготований', 'приготованого',
+  'cooked', 'boiled', 'prepared', 'ready',
+]);
+
+// ─── Word-form normalization ──────────────────────────────────────────────────
+// Controlled suffix rules for Ukrainian/Russian food noun inflections.
+// Longer suffixes listed first to prevent prefix shadowing.
+// Generates candidate base forms; matching tries all candidates.
+
+const SUFFIX_RULES: Array<[string, string]> = [
+  // Ukrainian/Russian feminine -а nouns: inflected endings → base -ка
+  ['кою',  'ка'],
+  ['ками', 'ка'],
+  ['кам',  'ка'],
+  ['ках',  'ка'],
+  ['ки',   'ка'],
+  ['ку',   'ка'],
+  // Ukrainian neuter -це nouns
+  ['цями', 'це'],
+  ['цям',  'це'],
+  ['цях',  'це'],
+  ['ців',  'це'],
+  ['ця',   'це'],
+  ['цю',   'це'],
+  // Russian feminine -ца nouns
+  ['цы',   'ца'],
+  ['цу',   'ца'],
+  // Soft-stem -я words: accusative -ю → base -я (олію→олія)
+  ['ю',    'я'],
+  // Masculine genitive -у: рису→рис, банану→банан, йогурту→йогурт
+  ['у',    ''],
+  // English plurals
+  ['ies',  'y'],
+  ['es',   ''],
+  ['s',    ''],
+];
+
+const MIN_STEM_LEN = 3;
+
+function stemWord(word: string): string[] {
+  const out: string[] = [word];
+  for (const [suffix, replacement] of SUFFIX_RULES) {
+    if (
+      word.endsWith(suffix) &&
+      word.length - suffix.length + replacement.length >= MIN_STEM_LEN
+    ) {
+      out.push(word.slice(0, word.length - suffix.length) + replacement);
+    }
+  }
+  return [...new Set(out)];
+}
+
+// ─── Cook-state preference scoring ────────────────────────────────────────────
+
+function cookScore(food: FoodItem, state: CookState): number {
+  if (state === 'unspecified') return 1;
+  const n = food.name.toLowerCase();
+  const isRaw = n.includes('raw') || n.includes('dry') || n.includes('uncooked');
+  const isCooked = n.includes('cooked') || n.includes('boiled') || n.includes('prepared');
+  if (state === 'raw') return isRaw ? 2 : isCooked ? 0 : 1;
+  return isCooked ? 2 : isRaw ? 0 : 1;
+}
+
+// ─── Cook-state detection ─────────────────────────────────────────────────────
+
+function extractCookState(phrase: string): { state: CookState; cleaned: string } {
+  const words = phrase.split(/\s+/);
+  let state: CookState = 'unspecified';
+  const remaining: string[] = [];
+  for (const word of words) {
+    if (RAW_TERMS.has(word)) state = 'raw';
+    else if (COOKED_TERMS.has(word)) state = 'cooked';
+    else if (word.length > 0) remaining.push(word);
+  }
+  return { state, cleaned: remaining.join(' ') };
+}
 
 // ─── Food lookup ──────────────────────────────────────────────────────────────
 
-function resolveFood(namePart: string): FoodItem | null {
+function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
   if (namePart.length === 0) return null;
 
-  const direct = mockFoods.find(
-    (f) =>
-      f.name.toLowerCase().includes(namePart) ||
-      namePart.includes(f.name.toLowerCase().split(' ')[0]),
-  );
-  if (direct) return direct;
+  // Expand: stem the full phrase AND each individual word
+  const phraseForms = stemWord(namePart);
+  const wordForms = namePart
+    .split(/\s+/)
+    .filter((w) => w.length > 1)
+    .flatMap(stemWord);
+  const candidates = [...new Set([...phraseForms, ...wordForms])];
 
-  for (const [id, aliases] of Object.entries(ALIASES)) {
-    if (
-      aliases.some(
-        (a) => namePart.includes(a) || (namePart.length > 2 && a.includes(namePart)),
-      )
-    ) {
-      return mockFoods.find((f) => f.id === id) ?? null;
+  // Collect ALL matching foods (de-duped by id) across all candidate forms
+  const seen = new Set<string>();
+  const matches: FoodItem[] = [];
+
+  for (const candidate of candidates) {
+    if (candidate.length < 2) continue;
+
+    for (const f of mockFoods) {
+      if (
+        !seen.has(f.id) &&
+        (f.name.toLowerCase().includes(candidate) ||
+          candidate.includes(f.name.toLowerCase().split(' ')[0]))
+      ) {
+        seen.add(f.id);
+        matches.push(f);
+      }
+    }
+
+    for (const [id, aliases] of Object.entries(ALIASES)) {
+      if (
+        !seen.has(id) &&
+        aliases.some(
+          (a) => candidate.includes(a) || (candidate.length > 2 && a.includes(candidate)),
+        )
+      ) {
+        const food = mockFoods.find((f) => f.id === id);
+        if (food) { seen.add(id); matches.push(food); }
+      }
     }
   }
 
-  return null;
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0];
+
+  // Multiple candidates: rank by cook-state compatibility
+  return matches
+    .map((f) => ({ food: f, score: cookScore(f, cookState) }))
+    .sort((a, b) => b.score - a.score)[0].food;
 }
 
 // ─── Main segment parser ──────────────────────────────────────────────────────
@@ -154,11 +274,12 @@ export function parseMealSegment(raw: string): ParsedSegment {
     const def = UNIT_MAP[unitMatch[2].toLowerCase()];
     if (def && numVal > 0) {
       const amount = Math.round(numVal * def.factor);
-      const stripped = (
+      const rawName = (
         sl.slice(0, unitMatch.index) +
         sl.slice(unitMatch.index + unitMatch[0].length)
       ).trim();
-      return { raw, food: resolveFood(stripped), amount, unit: def.base };
+      const { state, cleaned } = extractCookState(rawName);
+      return { raw, food: resolveFood(cleaned, state), amount, unit: def.base, cookState: state };
     }
   }
 
@@ -168,36 +289,35 @@ export function parseMealSegment(raw: string): ParsedSegment {
     const numStr = bareMatch[1].replace(',', '.');
     const numVal = parseFloat(numStr);
     if (numVal > 0) {
-      const stripped = sl.slice(0, bareMatch.index).trim();
+      const rawName = sl.slice(0, bareMatch.index).trim();
+      const { state, cleaned } = extractCookState(rawName);
       const isDecimal = numStr.includes('.');
       const isLiquid =
-        LIQUID_TERMS.has(stripped) ||
-        [...LIQUID_TERMS].some((t) => stripped.includes(t));
+        LIQUID_TERMS.has(cleaned) ||
+        [...LIQUID_TERMS].some((t) => cleaned.includes(t));
 
       let amount: number;
       let unit: QuantityUnit;
 
       if (isLiquid) {
-        // liquid + integer → ml; liquid + decimal → treat as liters → ml
         unit = 'ml';
         amount = isDecimal ? Math.round(numVal * 1000) : Math.round(numVal);
       } else if (isDecimal) {
-        // solid + decimal without unit → kilograms → grams
         unit = 'g';
         amount = Math.round(numVal * 1000);
       } else {
-        // solid + integer without unit → grams
         unit = 'g';
         amount = Math.round(numVal);
       }
 
-      return { raw, food: resolveFood(stripped), amount, unit };
+      return { raw, food: resolveFood(cleaned, state), amount, unit, cookState: state };
     }
   }
 
-  // ── Pass 3: no number at all — food only, use default serving ─────────────
-  const food = resolveFood(sl);
-  return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g' };
+  // ── Pass 3: no number — food only, use default serving ────────────────────
+  const { state, cleaned } = extractCookState(sl);
+  const food = resolveFood(cleaned, state);
+  return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g', cookState: state };
 }
 
 // ─── AI fallback integration point ───────────────────────────────────────────
