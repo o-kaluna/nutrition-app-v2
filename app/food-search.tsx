@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
+import { searchLocal } from '@/services/local-resolver';
 import { mockFoods } from '@/services/mock-data';
 import { useMealStore } from '@/stores/meal-store';
 
@@ -15,11 +16,7 @@ export default function FoodSearchScreen() {
 
   const filtered =
     query.trim().length > 0
-      ? mockFoods.filter(
-          (f) =>
-            f.displayName.toLowerCase().includes(query.toLowerCase()) ||
-            (f.brand ?? '').toLowerCase().includes(query.toLowerCase()),
-        )
+      ? searchLocal(query).map((r) => r.food)
       : mockFoods;
 
   function handleAdd(foodId: string) {

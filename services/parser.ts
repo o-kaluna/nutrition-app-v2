@@ -1,3 +1,4 @@
+import { resolveLocal } from '@/services/local-resolver';
 import { mockFoods } from '@/services/mock-data';
 import type { FoodItem } from '@/stores/types';
 
@@ -292,9 +293,10 @@ export function parseMealSegment(raw: string): ParsedSegment {
     ? (sl.slice(0, fatPctMatch.index!) + sl.slice(fatPctMatch.index! + fatPctMatch[0].length)).trim()
     : sl;
 
-  // Helper: resolve food, then refine by fat% if a modifier was given
+  // Helper: resolve food, then refine by fat% if a modifier was given.
+  // Falls back to the shared local resolver when the internal name/ALIASES pass misses.
   const resolve = (name: string, state: CookState): FoodItem | null => {
-    const base = resolveFood(name, state);
+    const base = resolveFood(name, state) ?? resolveLocal(name)?.food ?? null;
     return fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
   };
 
