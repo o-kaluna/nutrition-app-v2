@@ -47,70 +47,49 @@ async function persistAlias(foodId: string, alias: string): Promise<void> {
 
 // ─── AI fallback ──────────────────────────────────────────────────────────────
 // Called ONLY when parseMealSegment returns food=null (unresolved segment).
-// Uses EXPO_PUBLIC_OPENAI_API_KEY — if not set, returns false immediately.
+// Calls our backend endpoint — the OpenAI key never lives in the client.
+// Requires EXPO_PUBLIC_API_BASE_URL (e.g. http://localhost:3001).
+// If not set, or if backend returns an error, returns false immediately.
 //
 // On success:
-//   1. Validates the returned foodId exists in mockFoods
+//   1. Validates the returned foodId exists in mockFoods (defense-in-depth)
 //   2. Mutates ALIASES in-memory so the next parseMealSegment call resolves it
 //   3. Persists the mapping to AsyncStorage for future sessions
 //   4. Returns true — caller should re-run parseMealSegment on the same raw segment
 //
-// On any failure (network, parse error, missing key, invalid ID): returns false.
+// On any failure (no URL, network error, invalid response): returns false silently.
 
 export async function resolveViaAI(rawSegment: string): Promise<boolean> {
-  const apiKey = process.env.EXPO_PUBLIC_OPENAI_API_KEY;
-  if (!apiKey) return false;
-
-  const catalog = mockFoods.map((f) => `${f.id}: ${f.name}`).join('\n');
-  const prompt =
-    `Identify the food item in this input: "${rawSegment}"\n` +
-    `Match it to exactly ONE item from the catalog below by numeric ID.\n` +
-    `If no match, use null.\n` +
-    `Catalog:\n${catalog}\n\n` +
-    `Reply with ONLY valid JSON, no markdown:\n` +
-    `{"foodId":"<id>","alias":"<normalised_food_term_from_input>"} or {"foodId":null}`;
+  const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+  if (!apiBase) return false;
 
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    const res = await fetch(`${apiBase}/api/food/resolve`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 60,
-        temperature: 0,
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segment: rawSegment }),
     });
 
     if (!res.ok) return false;
 
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const text = (data.choices?.[0]?.message?.content ?? '').trim();
-    if (!text) return false;
+    const data = (await res.json()) as { foodId: string | null; alias?: string };
+    if (!data.foodId) return false;
 
-    const parsed = JSON.parse(text) as { foodId: string | null; alias?: string };
-    if (!parsed.foodId) return false;
-
-    // Validate: the ID must exist in our catalog
-    const food = mockFoods.find((f) => f.id === parsed.foodId);
+    // Defense-in-depth: validate the returned ID exists in our local catalog
+    const food = mockFoods.find((f) => f.id === data.foodId);
     if (!food) return false;
 
-    const alias = (parsed.alias ?? '').toLowerCase().trim();
+    const alias = (data.alias ?? '').toLowerCase().trim();
     if (alias.length < 2) return false;
 
     // Mutate in-memory ALIASES immediately
-    if (!ALIASES[parsed.foodId]) ALIASES[parsed.foodId] = [];
-    if (!ALIASES[parsed.foodId].includes(alias)) {
-      ALIASES[parsed.foodId].push(alias);
+    if (!ALIASES[data.foodId]) ALIASES[data.foodId] = [];
+    if (!ALIASES[data.foodId].includes(alias)) {
+      ALIASES[data.foodId].push(alias);
     }
 
     // Persist for future sessions
-    await persistAlias(parsed.foodId, alias);
+    await persistAlias(data.foodId, alias);
     return true;
   } catch {
     // Network error, JSON parse error, etc. — fall through silently

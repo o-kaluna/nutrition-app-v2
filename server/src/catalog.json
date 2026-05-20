@@ -1,0 +1,19 @@
+[
+  { "id": "1",  "name": "Chicken breast" },
+  { "id": "2",  "name": "White rice, cooked" },
+  { "id": "3",  "name": "Egg" },
+  { "id": "4",  "name": "Banana" },
+  { "id": "5",  "name": "Greek yogurt 2%" },
+  { "id": "6",  "name": "Oatmeal, dry" },
+  { "id": "7",  "name": "Salmon" },
+  { "id": "8",  "name": "Pasta, cooked" },
+  { "id": "9",  "name": "Bread, whole wheat" },
+  { "id": "10", "name": "Olive oil" },
+  { "id": "11", "name": "Cottage cheese 5%" },
+  { "id": "12", "name": "Lean beef" },
+  { "id": "13", "name": "Apple" },
+  { "id": "14", "name": "Almonds" },
+  { "id": "15", "name": "Whey protein" },
+  { "id": "16", "name": "Milk, whole 3.2%" },
+  { "id": "17", "name": "White rice, dry" }
+]
