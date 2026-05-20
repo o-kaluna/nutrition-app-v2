@@ -95,33 +95,6 @@ const LIQUID_TERMS = new Set([
   'кефір', 'кефир', 'кефіру', 'кефира',
 ]);
 
-// ─── Food aliases ─────────────────────────────────────────────────────────────
-// Controlled mapping: food id → recognised alias tokens (Ukrainian / Russian / English).
-// AI fallback integration point: if an unresolved alias is returned by the AI,
-// append it here and persist to AsyncStorage under key 'learned_aliases_v1'.
-
-export const ALIASES: Record<string, string[]> = {
-  '1':  ['chicken', 'breast', 'курица', 'курка', 'курятина'],
-  '2':  ['rice', 'рис', 'рисом'],
-  '3':  ['egg', 'eggs', 'яйцо', 'яйця', 'яйце'],
-  '4':  ['banana', 'банан'],
-  '5':  ['yogurt', 'йогурт'],
-  '6':  ['oatmeal', 'oats', 'овсянка', 'вівсянка'],
-  '7':  ['salmon', 'лосось'],
-  '8':  ['pasta', 'паста'],
-  '9':  ['bread', 'хлеб', 'хліб'],
-  '10': ['oil', 'олія', 'оливковое'],
-  '11': ['cottage', 'tvorog', 'творог', 'сир'],
-  '12': ['beef', 'говядина', 'яловичина'],
-  '13': ['apple', 'яблоко', 'яблуко'],
-  '14': ['almond', 'мигдаль'],
-  '15': ['whey', 'protein', 'протеин'],
-  '16': ['milk', 'молоко', 'молока', 'молоку'],
-  '17': ['rice', 'рис', 'рисом'],
-  '20': ['apricot', 'apricots', 'абрикос', 'абрикоса', 'абрикоси', 'абрикосів'],
-  '21': ['potato', 'potatoes', 'картопля', 'картоплі', 'картоплю', 'картошка'],
-};
-
 // ─── Cook-state vocabulary ───────────────────────────────────────────────────
 
 const RAW_TERMS = new Set([
@@ -234,23 +207,18 @@ function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
     for (const f of mockFoods) {
       if (
         !seen.has(f.id) &&
-        (f.canonicalName.toLowerCase().includes(candidate) ||
-          candidate.includes(f.canonicalName.toLowerCase().split(' ')[0]))
+        (
+          f.canonicalName.toLowerCase().includes(candidate) ||
+          f.displayName.toLowerCase().includes(candidate) ||
+          candidate.includes(f.canonicalName.toLowerCase().split(/[\s,]+/)[0]) ||
+          (f.aliases ?? []).some((alias) => {
+            const lowerAlias = alias.toLowerCase();
+            return candidate.includes(lowerAlias) || (candidate.length > 2 && lowerAlias.includes(candidate));
+          })
+        )
       ) {
         seen.add(f.id);
         matches.push(f);
-      }
-    }
-
-    for (const [id, aliases] of Object.entries(ALIASES)) {
-      if (
-        !seen.has(id) &&
-        aliases.some(
-          (a) => candidate.includes(a) || (candidate.length > 2 && a.includes(candidate)),
-        )
-      ) {
-        const food = mockFoods.find((f) => f.id === id);
-        if (food) { seen.add(id); matches.push(food); }
       }
     }
   }
@@ -293,10 +261,10 @@ export function parseMealSegment(raw: string): ParsedSegment {
     ? (sl.slice(0, fatPctMatch.index!) + sl.slice(fatPctMatch.index! + fatPctMatch[0].length)).trim()
     : sl;
 
-  // Helper: resolve food, then refine by fat% if a modifier was given.
-  // Falls back to the shared local resolver when the internal name/ALIASES pass misses.
+  // Helper: shared local resolver is the primary deterministic path.
+  // Internal matcher stays only as a stem/heuristic fallback for edge word forms.
   const resolve = (name: string, state: CookState): FoodItem | null => {
-    const base = resolveFood(name, state) ?? resolveLocal(name)?.food ?? null;
+    const base = resolveLocal(name, { cookState: state })?.food ?? resolveFood(name, state) ?? null;
     return fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
   };
 
@@ -359,10 +327,8 @@ export function parseMealSegment(raw: string): ParsedSegment {
 // When ready, wire like this:
 //   1. After Pass 3 returns food=null, call your AI util:
 //        const resolved = await resolveViaAI(raw);
-//   2. If resolved, add the new alias to ALIASES and persist to AsyncStorage:
-//        ALIASES[resolved.foodId].push(resolved.newAlias);
-//        await AsyncStorage.setItem('learned_aliases_v1', JSON.stringify(ALIASES));
+//   2. If resolved, add the new alias to the matching FoodItem.aliases and persist it.
 //   3. Return the resolved segment.
 //
 // The controlled store key is 'learned_aliases_v1' in AsyncStorage.
-// Load it on app start and merge into ALIASES before any parsing.
+// Load it on app start and merge into FoodItem.aliases before any parsing.

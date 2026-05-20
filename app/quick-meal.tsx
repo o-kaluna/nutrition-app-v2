@@ -50,7 +50,7 @@ export default function QuickMealScreen() {
         unresolvedIdx.map(async (i) => {
           const resolved = await resolveViaAI(segments[i].raw);
           if (resolved) {
-            // ALIASES was mutated — re-parse to pick up the new mapping
+            // FoodItem.aliases was mutated — re-parse to pick up the new mapping
             segments[i] = parseMealSegment(segments[i].raw);
           }
         }),

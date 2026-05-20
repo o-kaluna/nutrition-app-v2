@@ -1,17 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { mockFoods } from '@/services/mock-data';
-import { ALIASES } from '@/services/parser';
 
 // ─── Storage key ──────────────────────────────────────────────────────────────
 // All AI-resolved term→food mappings live under this single AsyncStorage key.
-// Shape: Record<foodId, string[]>  (same structure as ALIASES in parser.ts)
+// Shape: Record<foodId, string[]>  (merged into FoodItem.aliases on hydration)
 
 const LEARNED_KEY = 'learned_aliases_v1';
 
+function ensureFoodAliases(foodId: string): string[] | null {
+  const food = mockFoods.find((item) => item.id === foodId);
+  if (!food) return null;
+  food.aliases ??= [];
+  return food.aliases;
+}
+
 // ─── Hydration (call once on app start) ───────────────────────────────────────
 // Loads previously learned aliases from AsyncStorage and merges them into the
-// in-memory ALIASES object so the deterministic parser benefits immediately.
+// in-memory FoodItem.aliases arrays so the deterministic resolver benefits immediately.
 
 export async function hydrateLearnedAliases(): Promise<void> {
   try {
@@ -19,9 +25,10 @@ export async function hydrateLearnedAliases(): Promise<void> {
     if (!raw) return;
     const learned = JSON.parse(raw) as Record<string, string[]>;
     for (const [id, terms] of Object.entries(learned)) {
-      if (!ALIASES[id]) ALIASES[id] = [];
+      const aliases = ensureFoodAliases(id);
+      if (!aliases) continue;
       for (const term of terms) {
-        if (!ALIASES[id].includes(term)) ALIASES[id].push(term);
+        if (!aliases.includes(term)) aliases.push(term);
       }
     }
   } catch {
@@ -53,7 +60,7 @@ async function persistAlias(foodId: string, alias: string): Promise<void> {
 //
 // On success:
 //   1. Validates the returned foodId exists in mockFoods (defense-in-depth)
-//   2. Mutates ALIASES in-memory so the next parseMealSegment call resolves it
+//   2. Mutates FoodItem.aliases in-memory so the next parseMealSegment call resolves it
 //   3. Persists the mapping to AsyncStorage for future sessions
 //   4. Returns true — caller should re-run parseMealSegment on the same raw segment
 //
@@ -82,10 +89,12 @@ export async function resolveViaAI(rawSegment: string): Promise<boolean> {
     const alias = (data.alias ?? '').toLowerCase().trim();
     if (alias.length < 2) return false;
 
-    // Mutate in-memory ALIASES immediately
-    if (!ALIASES[data.foodId]) ALIASES[data.foodId] = [];
-    if (!ALIASES[data.foodId].includes(alias)) {
-      ALIASES[data.foodId].push(alias);
+    const aliases = ensureFoodAliases(data.foodId);
+    if (!aliases) return false;
+
+    // Mutate in-memory aliases immediately
+    if (!aliases.includes(alias)) {
+      aliases.push(alias);
     }
 
     // Persist for future sessions

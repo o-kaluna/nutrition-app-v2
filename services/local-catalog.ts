@@ -2,8 +2,6 @@ import type { FoodItem } from '@/stores/types';
 
 // ─── Core local food catalog ──────────────────────────────────────────────────
 // Single authoritative source for core-food definitions and their aliases.
-// Aliases here are the canonical set; parser.ts ALIASES may overlap during
-// the transition period but this is the forward-looking source of truth.
 
 export const CORE_FOODS: FoodItem[] = [
   {
@@ -133,7 +131,7 @@ export const CORE_FOODS: FoodItem[] = [
     carbsPer100g: 80,
     defaultServingLabel: 'cup',
     defaultServingGrams: 90,
-    aliases: ['rice', 'white rice', 'рис', 'рисом', 'рису'],
+    aliases: ['rice', 'white rice', 'рис', 'рисом', 'рису', 'dry rice', 'raw rice', 'рис сирий', 'сирий рис', 'рис сухий', 'сухий рис', 'рис dry'],
   },
   {
     id: '21',
