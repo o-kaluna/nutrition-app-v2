@@ -12,81 +12,15 @@ import {
 import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
-import { mockFoods } from '@/services/mock-data';
+import type { ParsedSegment } from '@/services/parser';
+import { parseMealSegment } from '@/services/parser';
 import { useMealStore } from '@/stores/meal-store';
-import type { FoodItem } from '@/stores/types';
-
-const ALIASES: Record<string, string[]> = {
-  '1':  ['chicken', 'breast', 'курица', 'курка', 'курятина'],
-  '2':  ['rice', 'рис', 'рисом'],
-  '3':  ['egg', 'eggs', 'яйцо', 'яйця', 'яйце'],
-  '4':  ['banana', 'банан'],
-  '5':  ['yogurt', 'йогурт'],
-  '6':  ['oatmeal', 'oats', 'овсянка', 'вівсянка'],
-  '7':  ['salmon', 'лосось'],
-  '8':  ['pasta', 'паста'],
-  '9':  ['bread', 'хлеб', 'хліб'],
-  '10': ['oil', 'олія', 'оливковое'],
-  '11': ['cottage', 'tvorog', 'творог', 'сир'],
-  '12': ['beef', 'говядина', 'яловичина'],
-  '13': ['apple', 'яблоко', 'яблуко'],
-  '14': ['almond', 'мигдаль'],
-  '15': ['whey', 'protein', 'протеин'],
-};
-
-interface ParsedLine {
-  raw: string;
-  food: FoodItem | null;
-  grams: number;
-}
-
-function parseLine(raw: string): ParsedLine {
-  const s = raw.trim();
-
-  // Priority 1: number followed by an explicit gram-word anywhere in the segment
-  // Covers: грам, грама, грами, грамів, gram, grams, г, g
-  const explicitGramsMatch =
-    s.match(/(\d+)\s*(?:грам(?:а|и|ів)?|гр(?=\s|$)|gram[s]?|g(?=\s|$))/i) ??
-    s.match(/(\d+)\s*[gгG]?\s*$/);
-  const grams = explicitGramsMatch ? parseInt(explicitGramsMatch[1], 10) : 0;
-
-  // Strip the matched quantity portion to isolate the food name
-  const namePart = explicitGramsMatch
-    ? s.replace(explicitGramsMatch[0], '').trim().toLowerCase()
-    : s.trim().toLowerCase();
-
-  let food: FoodItem | null = null;
-
-  if (namePart.length > 0) {
-    food =
-      mockFoods.find(
-        (f) =>
-          f.name.toLowerCase().includes(namePart) ||
-          namePart.includes(f.name.toLowerCase().split(' ')[0]),
-      ) ?? null;
-  }
-
-  if (!food && namePart.length > 0) {
-    for (const [id, aliases] of Object.entries(ALIASES)) {
-      if (
-        aliases.some(
-          (a) => namePart.includes(a) || (namePart.length > 2 && a.includes(namePart)),
-        )
-      ) {
-        food = mockFoods.find((f) => f.id === id) ?? null;
-        break;
-      }
-    }
-  }
-
-  return { raw, food, grams: grams || food?.defaultServingGrams || 100 };
-}
 
 export default function QuickMealScreen() {
   const router = useRouter();
   const { addToDraft } = useMealStore();
   const [text, setText] = useState('');
-  const [parsed, setParsed] = useState<ParsedLine[] | null>(null);
+  const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
 
   const HINTS = [
     '2 eggs, oatmeal 80g, banana',
@@ -100,12 +34,12 @@ export default function QuickMealScreen() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (lines.length === 0) return;
-    setParsed(lines.map(parseLine));
+    setParsed(lines.map(parseMealSegment));
   }
 
   function handleConfirm() {
     if (!parsed) return;
-    parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.grams));
+    parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     router.push('/meal-review');
   }
 
@@ -152,7 +86,7 @@ export default function QuickMealScreen() {
                     {p.food ? p.food.name : p.raw}
                   </Text>
                   {p.food ? (
-                    <Text style={Typography.bodyMedium}>{p.grams} g · {Math.round(p.food.caloriesPer100g * p.grams / 100)} kcal</Text>
+                    <Text style={Typography.bodyMedium}>{p.amount} {p.unit} · {Math.round(p.food.caloriesPer100g * p.amount / 100)} kcal</Text>
                   ) : (
                     <Text style={[Typography.bodyMedium, { color: AppColors.danger }]}>Not recognised — skipped</Text>
                   )}
