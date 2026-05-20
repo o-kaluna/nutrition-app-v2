@@ -1,3 +1,4 @@
+import { CORE_FOODS } from '@/services/local-catalog';
 import type {
     DailyTotals,
     FoodItem,
@@ -13,28 +14,26 @@ import type {
 // Seed foods (from v1 schema)
 // ---------------------------------------------------------------------------
 
-export const mockFoods: FoodItem[] = [
-  { id: '1',  canonicalName: 'Chicken breast',    displayName: 'Chicken breast',    brand: 'Generic', caloriesPer100g: 165, proteinPer100g: 31,   fatPer100g: 3.6,  carbsPer100g: 0,    defaultServingLabel: 'portion',  defaultServingGrams: 120, sourceType: 'core', isFavorite: true },
-  { id: '2',  canonicalName: 'White rice, cooked', displayName: 'White rice, cooked', brand: 'Generic', caloriesPer100g: 130, proteinPer100g: 2.7,  fatPer100g: 0.3,  carbsPer100g: 28,   defaultServingLabel: 'cup',      defaultServingGrams: 158, sourceType: 'core' },
-  { id: '3',  canonicalName: 'Egg',                displayName: 'Egg',                brand: 'Generic', caloriesPer100g: 143, proteinPer100g: 12.6, fatPer100g: 9.5,  carbsPer100g: 0.7,  defaultServingLabel: 'piece',    defaultServingGrams: 50,  sourceType: 'core', isFavorite: true },
-  { id: '4',  canonicalName: 'Banana',             displayName: 'Banana',             brand: 'Generic', caloriesPer100g: 89,  proteinPer100g: 1.1,  fatPer100g: 0.3,  carbsPer100g: 22.8, defaultServingLabel: 'piece',    defaultServingGrams: 118, sourceType: 'core' },
-  { id: '5',  canonicalName: 'Greek yogurt 2%',    displayName: 'Greek yogurt 2%',    brand: 'Generic', caloriesPer100g: 73,  proteinPer100g: 9.9,  fatPer100g: 2,    carbsPer100g: 3.9,  defaultServingLabel: 'cup',      defaultServingGrams: 170, sourceType: 'core', isFavorite: true },
-  { id: '6',  canonicalName: 'Oatmeal, dry',       displayName: 'Oatmeal, dry',       brand: 'Generic', caloriesPer100g: 389, proteinPer100g: 16.9, fatPer100g: 6.9,  carbsPer100g: 66.3, defaultServingLabel: 'cup',      defaultServingGrams: 80,  sourceType: 'core' },
-  { id: '7',  canonicalName: 'Salmon',             displayName: 'Salmon',             brand: 'Generic', caloriesPer100g: 208, proteinPer100g: 20,   fatPer100g: 13,   carbsPer100g: 0,    defaultServingLabel: 'portion',  defaultServingGrams: 120, sourceType: 'core' },
-  { id: '8',  canonicalName: 'Pasta, cooked',      displayName: 'Pasta, cooked',      brand: 'Generic', caloriesPer100g: 157, proteinPer100g: 5.8,  fatPer100g: 0.9,  carbsPer100g: 30.9, defaultServingLabel: 'cup',      defaultServingGrams: 140, sourceType: 'core' },
-  { id: '9',  canonicalName: 'Bread, whole wheat', displayName: 'Bread, whole wheat', brand: 'Generic', caloriesPer100g: 247, proteinPer100g: 13,   fatPer100g: 4.2,  carbsPer100g: 41,   defaultServingLabel: 'slice',    defaultServingGrams: 35,  sourceType: 'core' },
-  { id: '10', canonicalName: 'Olive oil',          displayName: 'Olive oil',          brand: 'Generic', caloriesPer100g: 884, proteinPer100g: 0,    fatPer100g: 100,  carbsPer100g: 0,    defaultServingLabel: 'tbsp',     defaultServingGrams: 14,  sourceType: 'core' },
-  { id: '11', canonicalName: 'Cottage cheese 5%',  displayName: 'Cottage cheese 5%',  brand: 'Generic', caloriesPer100g: 121, proteinPer100g: 17,   fatPer100g: 5,    carbsPer100g: 3,    defaultServingLabel: 'portion',  defaultServingGrams: 150, sourceType: 'core' },
-  { id: '12', canonicalName: 'Lean beef',          displayName: 'Lean beef',          brand: 'Generic', caloriesPer100g: 187, proteinPer100g: 26,   fatPer100g: 9,    carbsPer100g: 0,    defaultServingLabel: 'portion',  defaultServingGrams: 120, sourceType: 'core' },
-  { id: '13', canonicalName: 'Apple',              displayName: 'Apple',              brand: 'Generic', caloriesPer100g: 52,  proteinPer100g: 0.3,  fatPer100g: 0.2,  carbsPer100g: 13.8, defaultServingLabel: 'piece',    defaultServingGrams: 180, sourceType: 'core' },
-  { id: '14', canonicalName: 'Almonds',            displayName: 'Almonds',            brand: 'Generic', caloriesPer100g: 579, proteinPer100g: 21.2, fatPer100g: 49.9, carbsPer100g: 21.6, defaultServingLabel: 'handful',  defaultServingGrams: 30,  sourceType: 'core' },
-  { id: '15', canonicalName: 'Whey protein',       displayName: 'Whey protein',       brand: 'Generic', caloriesPer100g: 400, proteinPer100g: 80,   fatPer100g: 7,    carbsPer100g: 8,    defaultServingLabel: 'scoop',    defaultServingGrams: 30,  sourceType: 'core' },
-  { id: '16', canonicalName: 'Milk, whole 3.2%',   displayName: 'Milk, whole 3.2%',   brand: 'Generic', caloriesPer100g: 61,  proteinPer100g: 3.2,  fatPer100g: 3.2,  carbsPer100g: 4.8,  defaultServingLabel: 'glass',    defaultServingGrams: 250, sourceType: 'core' },
-  { id: '17', canonicalName: 'White rice, dry',    displayName: 'White rice, dry',    brand: 'Generic', caloriesPer100g: 365, proteinPer100g: 7,    fatPer100g: 0.7,  carbsPer100g: 80,   defaultServingLabel: 'cup',      defaultServingGrams: 90,  sourceType: 'core' },
-  { id: '18', canonicalName: 'Milk 2.5%',          displayName: 'Milk 2.5%',          brand: 'Generic', caloriesPer100g: 52,  proteinPer100g: 2.8,  fatPer100g: 2.5,  carbsPer100g: 4.7,  defaultServingLabel: 'glass',    defaultServingGrams: 250, sourceType: 'core' },
-  { id: '19', canonicalName: 'Milk 1%',            displayName: 'Milk 1%',            brand: 'Generic', caloriesPer100g: 42,  proteinPer100g: 3.0,  fatPer100g: 1.0,  carbsPer100g: 4.8,  defaultServingLabel: 'glass',    defaultServingGrams: 250, sourceType: 'core' },
-  { id: '20', canonicalName: 'Apricot',            displayName: 'Apricot',            brand: 'Generic', caloriesPer100g: 48,  proteinPer100g: 1.4,  fatPer100g: 0.4,  carbsPer100g: 11.1, defaultServingLabel: 'piece',    defaultServingGrams: 50,  sourceType: 'core' },
+// Extra foods not owned by the core catalog.
+const EXTRA_FOODS: FoodItem[] = [
+  { id: '2',  canonicalName: 'White rice, cooked', displayName: 'White rice, cooked', brand: 'Generic', caloriesPer100g: 130, proteinPer100g: 2.7,  fatPer100g: 0.3,  carbsPer100g: 28,   defaultServingLabel: 'cup',     defaultServingGrams: 158, sourceType: 'core' },
+  { id: '7',  canonicalName: 'Salmon',             displayName: 'Salmon',             brand: 'Generic', caloriesPer100g: 208, proteinPer100g: 20,   fatPer100g: 13,   carbsPer100g: 0,    defaultServingLabel: 'portion', defaultServingGrams: 120, sourceType: 'core' },
+  { id: '9',  canonicalName: 'Bread, whole wheat', displayName: 'Bread, whole wheat', brand: 'Generic', caloriesPer100g: 247, proteinPer100g: 13,   fatPer100g: 4.2,  carbsPer100g: 41,   defaultServingLabel: 'slice',   defaultServingGrams: 35,  sourceType: 'core' },
+  { id: '11', canonicalName: 'Cottage cheese 5%',  displayName: 'Cottage cheese 5%',  brand: 'Generic', caloriesPer100g: 121, proteinPer100g: 17,   fatPer100g: 5,    carbsPer100g: 3,    defaultServingLabel: 'portion', defaultServingGrams: 150, sourceType: 'core' },
+  { id: '12', canonicalName: 'Lean beef',          displayName: 'Lean beef',          brand: 'Generic', caloriesPer100g: 187, proteinPer100g: 26,   fatPer100g: 9,    carbsPer100g: 0,    defaultServingLabel: 'portion', defaultServingGrams: 120, sourceType: 'core' },
+  { id: '13', canonicalName: 'Apple',              displayName: 'Apple',              brand: 'Generic', caloriesPer100g: 52,  proteinPer100g: 0.3,  fatPer100g: 0.2,  carbsPer100g: 13.8, defaultServingLabel: 'piece',   defaultServingGrams: 180, sourceType: 'core' },
+  { id: '14', canonicalName: 'Almonds',            displayName: 'Almonds',            brand: 'Generic', caloriesPer100g: 579, proteinPer100g: 21.2, fatPer100g: 49.9, carbsPer100g: 21.6, defaultServingLabel: 'handful', defaultServingGrams: 30,  sourceType: 'core' },
+  { id: '15', canonicalName: 'Whey protein',       displayName: 'Whey protein',       brand: 'Generic', caloriesPer100g: 400, proteinPer100g: 80,   fatPer100g: 7,    carbsPer100g: 8,    defaultServingLabel: 'scoop',   defaultServingGrams: 30,  sourceType: 'core' },
+  { id: '18', canonicalName: 'Milk 2.5%',          displayName: 'Milk 2.5%',          brand: 'Generic', caloriesPer100g: 52,  proteinPer100g: 2.8,  fatPer100g: 2.5,  carbsPer100g: 4.7,  defaultServingLabel: 'glass',   defaultServingGrams: 250, sourceType: 'core' },
+  { id: '19', canonicalName: 'Milk 1%',            displayName: 'Milk 1%',            brand: 'Generic', caloriesPer100g: 42,  proteinPer100g: 3.0,  fatPer100g: 1.0,  carbsPer100g: 4.8,  defaultServingLabel: 'glass',   defaultServingGrams: 250, sourceType: 'core' },
+  { id: '20', canonicalName: 'Apricot',            displayName: 'Apricot',            brand: 'Generic', caloriesPer100g: 48,  proteinPer100g: 1.4,  fatPer100g: 0.4,  carbsPer100g: 11.1, defaultServingLabel: 'piece',   defaultServingGrams: 50,  sourceType: 'core' },
 ];
+
+// Core foods (with embedded aliases) + extras, kept in stable id order.
+export const mockFoods: FoodItem[] = [
+  ...CORE_FOODS,
+  ...EXTRA_FOODS,
+].sort((a, b) => Number(a.id) - Number(b.id));
 
 // ---------------------------------------------------------------------------
 // Mock profile & targets
