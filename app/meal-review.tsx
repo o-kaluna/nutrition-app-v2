@@ -17,23 +17,14 @@ import { MEAL_TYPES } from '@/constants/config';
 import { Radius, Typography } from '@/constants/theme';
 import type { DraftEntry } from '@/stores/meal-store';
 import { useMealStore } from '@/stores/meal-store';
+import { calculateEntryNutrition, calculateMealTotals, roundNutrition } from '@/utils/nutrition';
 
 export default function MealReviewScreen() {
   const router = useRouter();
   const { draft, updateDraftGrams, removeFromDraft, confirmMeal } = useMealStore();
   const [mealType, setMealType] = useState<MealType>('Lunch');
 
-  const totals = draft.reduce(
-    (acc, e) => {
-      const ratio = e.grams / 100;
-      acc.calories += Math.round(e.food.caloriesPer100g * ratio);
-      acc.protein  += e.food.proteinPer100g * ratio;
-      acc.fat      += e.food.fatPer100g * ratio;
-      acc.carbs    += e.food.carbsPer100g * ratio;
-      return acc;
-    },
-    { calories: 0, protein: 0, fat: 0, carbs: 0 },
-  );
+  const totals = roundNutrition(calculateMealTotals(draft));
 
   function handleConfirm() {
     if (draft.length === 0) {
@@ -118,10 +109,8 @@ function DraftRow({
   const [raw, setRaw] = useState(String(entry.grams));
 
   const liveGrams = parseInt(raw, 10);
-  const previewCalories =
-    !isNaN(liveGrams) && liveGrams > 0
-      ? Math.round((entry.food.caloriesPer100g * liveGrams) / 100)
-      : Math.round((entry.food.caloriesPer100g * entry.grams) / 100);
+  const previewGrams = !isNaN(liveGrams) && liveGrams > 0 ? liveGrams : entry.grams;
+  const previewCalories = Math.round(calculateEntryNutrition(entry.food, previewGrams).calories);
 
   function handleChangeText(v: string) {
     setRaw(v);

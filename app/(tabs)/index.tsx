@@ -6,7 +6,7 @@ import { AppColors } from '@/constants/colors';
 import { Radius, Spacing, Typography } from '@/constants/theme';
 import { mockTargets } from '@/services/mock-data';
 import { useMealStore } from '@/stores/meal-store';
-import { loggedMealCalories } from '@/stores/types';
+import { calculateMealTotals } from '@/utils/nutrition';
 
 const MEAL_ICONS: Record<string, string> = {
   Breakfast: '☀️',
@@ -97,7 +97,7 @@ export default function DashboardScreen() {
                 <Text style={Typography.bodyMedium}>{meal.timeLabel}</Text>
               </View>
               <View style={styles.calBadge}>
-                <Text style={styles.calBadgeText}>{loggedMealCalories(meal)} kcal</Text>
+                <Text style={styles.calBadgeText}>{Math.round(calculateMealTotals(meal.entries).calories)} kcal</Text>
               </View>
             </View>
             <View style={styles.mealDivider} />

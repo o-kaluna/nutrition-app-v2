@@ -62,6 +62,7 @@ export interface MealEntry {
   food: FoodItem;
   grams: number;
   quantityLabel: string;
+  snapshot?: MealEntrySnapshot;
 }
 
 export interface LoggedMeal {
@@ -98,27 +99,6 @@ export interface ProfileSetup {
   sex: string;
 }
 
-// --- Computed helpers ---
-
-export function mealEntryCalories(entry: MealEntry): number {
-  return Math.round((entry.food.caloriesPer100g * entry.grams) / 100);
-}
-
-export function mealEntryProtein(entry: MealEntry): number {
-  return (entry.food.proteinPer100g * entry.grams) / 100;
-}
-
-export function mealEntryFat(entry: MealEntry): number {
-  return (entry.food.fatPer100g * entry.grams) / 100;
-}
-
-export function mealEntryCarbs(entry: MealEntry): number {
-  return (entry.food.carbsPer100g * entry.grams) / 100;
-}
-
-export function loggedMealCalories(meal: LoggedMeal): number {
-  return meal.entries.reduce((sum, e) => sum + mealEntryCalories(e), 0);
-}
 
 export function calculateTargets(profile: ProfileSetup): MacroTargets {
   const base =

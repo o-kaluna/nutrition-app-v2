@@ -3,7 +3,7 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { MealType } from '@/constants/config';
 import { mockTodayMeals } from '@/services/mock-data';
 import type { DailyTotals, FoodItem, LoggedMeal } from '@/stores/types';
-import { calculateDailyTotals } from '@/utils/nutrition';
+import { calculateDailyTotals, createMealEntrySnapshot } from '@/utils/nutrition';
 
 export interface DraftEntry {
   key: string;
@@ -65,6 +65,7 @@ export function MealStoreProvider({ children }: { children: React.ReactNode }) {
         food: e.food,
         grams: e.grams,
         quantityLabel: `${e.grams} g`,
+        snapshot: createMealEntrySnapshot(e.food, e.grams),
       })),
     };
     setMeals((prev) => [...prev, newMeal]);
