@@ -17,8 +17,8 @@ export default function FoodSearchScreen() {
     query.trim().length > 0
       ? mockFoods.filter(
           (f) =>
-            f.name.toLowerCase().includes(query.toLowerCase()) ||
-            f.brand.toLowerCase().includes(query.toLowerCase()),
+            f.displayName.toLowerCase().includes(query.toLowerCase()) ||
+            (f.brand ?? '').toLowerCase().includes(query.toLowerCase()),
         )
       : mockFoods;
 
@@ -57,7 +57,7 @@ export default function FoodSearchScreen() {
             onPress={() => handleAdd(food.id)}
           >
             <View style={styles.cardText}>
-              <Text style={Typography.titleMedium}>{food.name}</Text>
+              <Text style={Typography.titleMedium}>{food.displayName}</Text>
               <Text style={Typography.bodyMedium}>
                 {food.brand} · {food.caloriesPer100g} kcal/100g
               </Text>

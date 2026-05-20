@@ -138,7 +138,7 @@ function DraftRow({
   return (
     <View style={styles.draftRow}>
       <View style={styles.draftInfo}>
-        <Text style={Typography.titleMedium} numberOfLines={1}>{entry.food.name}</Text>
+        <Text style={Typography.titleMedium} numberOfLines={1}>{entry.food.displayName}</Text>
         <Text style={Typography.bodyMedium}>
           {previewCalories} kcal
         </Text>

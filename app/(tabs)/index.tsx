@@ -103,7 +103,7 @@ export default function DashboardScreen() {
             <View style={styles.mealDivider} />
             {meal.entries.map((entry, i) => (
               <View key={i} style={styles.entryRow}>
-                <Text style={[Typography.bodyLarge, styles.entryName]}>{entry.food.name}</Text>
+                <Text style={[Typography.bodyLarge, styles.entryName]}>{entry.food.displayName}</Text>
                 <Text style={Typography.bodyMedium}>{entry.quantityLabel}</Text>
               </View>
             ))}

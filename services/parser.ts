@@ -188,7 +188,7 @@ function stemWord(word: string): string[] {
 
 function cookScore(food: FoodItem, state: CookState): number {
   if (state === 'unspecified') return 1;
-  const n = food.name.toLowerCase();
+  const n = food.canonicalName.toLowerCase();
   const isRaw = n.includes('raw') || n.includes('dry') || n.includes('uncooked');
   const isCooked = n.includes('cooked') || n.includes('boiled') || n.includes('prepared');
   if (state === 'raw') return isRaw ? 2 : isCooked ? 0 : 1;
@@ -232,8 +232,8 @@ function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
     for (const f of mockFoods) {
       if (
         !seen.has(f.id) &&
-        (f.name.toLowerCase().includes(candidate) ||
-          candidate.includes(f.name.toLowerCase().split(' ')[0]))
+        (f.canonicalName.toLowerCase().includes(candidate) ||
+          candidate.includes(f.canonicalName.toLowerCase().split(' ')[0]))
       ) {
         seen.add(f.id);
         matches.push(f);
@@ -267,9 +267,9 @@ function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
 // mockFoods that share the same base-name word and pick the closest fat match.
 
 function variantByFat(seed: FoodItem, fatPct: number): FoodItem {
-  const baseWord = seed.name.toLowerCase().split(/[\s,]/)[0];
+  const baseWord = seed.canonicalName.toLowerCase().split(/[\s,]/)[0];
   const siblings = mockFoods.filter(
-    (f) => f.name.toLowerCase().split(/[\s,]/)[0] === baseWord,
+    (f) => f.canonicalName.toLowerCase().split(/[\s,]/)[0] === baseWord,
   );
   if (siblings.length <= 1) return seed;
   return siblings.reduce((best, f) =>

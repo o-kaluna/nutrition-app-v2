@@ -107,7 +107,7 @@ export default function QuickMealScreen() {
                 <Text style={styles.parsedDot}>{p.food ? '✅' : '❌'}</Text>
                 <View style={styles.parsedText}>
                   <Text style={Typography.titleMedium}>
-                    {p.food ? p.food.name : p.raw}
+                    {p.food ? p.food.displayName : p.raw}
                   </Text>
                   {p.food ? (
                     <Text style={Typography.bodyMedium}>{p.amount} {p.unit}{p.cookState !== 'unspecified' ? ` · ${p.cookState}` : ''} · {Math.round(p.food.caloriesPer100g * p.amount / 100)} kcal</Text>

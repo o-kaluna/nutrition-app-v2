@@ -17,18 +17,44 @@ export interface DailyTotals {
 
 export interface FoodItem {
   id: string;
-  name: string;
-  brand: string;
+  canonicalName: string;
+  displayName: string;
+  brand?: string;
+  sourceType: 'core' | 'custom' | 'usda' | 'openfoodfacts' | 'learned';
+  sourceRef?: string;
   caloriesPer100g: number;
   proteinPer100g: number;
   fatPer100g: number;
   carbsPer100g: number;
-  defaultServingLabel: string;
-  defaultServingGrams: number;
-  sourceType: string;
-  sourceName: string;
-  isVerified: boolean;
-  isFavorite: boolean;
+  defaultServingGrams?: number;
+  defaultServingLabel?: string;
+  aliases?: string[];
+  isFavorite?: boolean;
+}
+
+export interface ResolvedFood {
+  food: FoodItem;
+  matchType: 'exact' | 'alias' | 'token' | 'recent' | 'favorite' | 'custom';
+  confidence: number;
+  matchedQuery: string;
+  displayBadge: string;
+}
+
+export interface MealEntrySnapshot {
+  id: string;
+  foodId: string;
+  foodName: string;
+  brand?: string;
+  sourceType: FoodItem['sourceType'];
+  grams: number;
+  calories: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  fatPer100g: number;
+  carbsPer100g: number;
 }
 
 export interface MealEntry {

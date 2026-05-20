@@ -2,13 +2,8 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 
 import type { MealType } from '@/constants/config';
 import { mockTodayMeals } from '@/services/mock-data';
-import {
-  mealEntryCalories,
-  mealEntryCarbs,
-  mealEntryFat,
-  mealEntryProtein,
-} from '@/stores/types';
 import type { DailyTotals, FoodItem, LoggedMeal } from '@/stores/types';
+import { calculateDailyTotals } from '@/utils/nutrition';
 
 export interface DraftEntry {
   key: string;
@@ -33,23 +28,12 @@ export function MealStoreProvider({ children }: { children: React.ReactNode }) {
   const [meals, setMeals] = useState<LoggedMeal[]>(mockTodayMeals);
   const [draft, setDraft] = useState<DraftEntry[]>([]);
 
-  const totals = useMemo<DailyTotals>(() => {
-    let cal = 0, p = 0, f = 0, c = 0;
-    for (const meal of meals) {
-      for (const e of meal.entries) {
-        cal += mealEntryCalories(e);
-        p += mealEntryProtein(e);
-        f += mealEntryFat(e);
-        c += mealEntryCarbs(e);
-      }
-    }
-    return { calories: cal, protein: Math.round(p), fat: Math.round(f), carbs: Math.round(c) };
-  }, [meals]);
+  const totals = useMemo<DailyTotals>(() => calculateDailyTotals(meals), [meals]);
 
   function addToDraft(food: FoodItem, grams?: number) {
     setDraft((prev) => [
       ...prev,
-      { key: `${food.id}-${Date.now()}`, food, grams: grams ?? food.defaultServingGrams },
+      { key: `${food.id}-${Date.now()}`, food, grams: grams ?? food.defaultServingGrams ?? 100 },
     ]);
   }
 
