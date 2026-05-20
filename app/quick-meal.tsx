@@ -12,6 +12,7 @@ import {
 import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
+import { resolveViaAI } from '@/services/ai-resolver';
 import type { ParsedSegment } from '@/services/parser';
 import { parseMealSegment } from '@/services/parser';
 import { useMealStore } from '@/stores/meal-store';
@@ -21,6 +22,7 @@ export default function QuickMealScreen() {
   const { addToDraft } = useMealStore();
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
+  const [resolving, setResolving] = useState(false);
 
   const HINTS = [
     '2 eggs, oatmeal 80g, banana',
@@ -28,13 +30,35 @@ export default function QuickMealScreen() {
     'yogurt 250, berries 100',
   ];
 
-  function handleParse() {
+  async function handleParse() {
     const lines = text
       .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+/i)
       .map((s) => s.trim())
       .filter(Boolean);
     if (lines.length === 0) return;
-    setParsed(lines.map(parseMealSegment));
+
+    let segments = lines.map(parseMealSegment);
+
+    // AI fallback — only for unresolved segments (food === null)
+    const unresolvedIdx = segments
+      .map((seg, i) => (seg.food === null ? i : -1))
+      .filter((i) => i >= 0);
+
+    if (unresolvedIdx.length > 0) {
+      setResolving(true);
+      await Promise.all(
+        unresolvedIdx.map(async (i) => {
+          const resolved = await resolveViaAI(segments[i].raw);
+          if (resolved) {
+            // ALIASES was mutated — re-parse to pick up the new mapping
+            segments[i] = parseMealSegment(segments[i].raw);
+          }
+        }),
+      );
+      setResolving(false);
+    }
+
+    setParsed(segments);
   }
 
   function handleConfirm() {
@@ -98,12 +122,12 @@ export default function QuickMealScreen() {
 
         {parsed === null ? (
           <TouchableOpacity
-            style={[styles.buttonPrimary, text.trim().length === 0 && styles.buttonDisabled]}
+            style={[styles.buttonPrimary, (text.trim().length === 0 || resolving) && styles.buttonDisabled]}
             onPress={handleParse}
-            disabled={text.trim().length === 0}
+            disabled={text.trim().length === 0 || resolving}
             activeOpacity={0.8}
           >
-            <Text style={styles.buttonPrimaryText}>Parse meal</Text>
+            <Text style={styles.buttonPrimaryText}>{resolving ? 'Resolving…' : 'Parse meal'}</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
