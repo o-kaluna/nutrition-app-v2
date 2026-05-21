@@ -41,6 +41,17 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'сочевиця':  'lentils',
 };
 
+/**
+ * Resolves a single food name via USDA runtime search.
+ * Returns the best match (first result after dedup/normalization) or null.
+ * Applies the same Ukrainian→English translation as typed Food Search.
+ * Used by Quick Meal as a fallback when local resolution fails.
+ */
+export async function resolveUsdaFoodByName(name: string): Promise<FoodItem | null> {
+  const results = await searchUsdaRuntime(name);
+  return results[0] ?? null;
+}
+
 export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
   if (!apiBase) {

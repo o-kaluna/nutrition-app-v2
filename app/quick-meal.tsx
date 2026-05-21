@@ -15,7 +15,20 @@ import { Radius, Typography } from '@/constants/theme';
 import { resolveViaAI } from '@/services/ai-resolver';
 import type { ParsedSegment } from '@/services/parser';
 import { parseMealSegment } from '@/services/parser';
+import { resolveUsdaFoodByName } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
+
+// Strips quantity/unit tokens from a raw segment string to get the bare food name.
+// Used to build the USDA lookup query when local resolution fails.
+function getNamePart(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/\b\d+(?:[.,]\d+)?\s*%/g, '')
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:g\.?|мл|ml|kg|кг?\.?|l|л)\b/gi, '')
+    .replace(/\s+\d+(?:[.,]\d+)?\s*$/, '')
+    .replace(/^\d+\s+/, '')
+    .trim();
+}
 
 export default function QuickMealScreen() {
   const router = useRouter();
@@ -39,7 +52,7 @@ export default function QuickMealScreen() {
 
     let segments = lines.map(parseMealSegment);
 
-    // AI fallback — only for unresolved segments (food === null)
+    // USDA + AI fallback — only for unresolved segments (food === null)
     const unresolvedIdx = segments
       .map((seg, i) => (seg.food === null ? i : -1))
       .filter((i) => i >= 0);
@@ -48,9 +61,18 @@ export default function QuickMealScreen() {
       setResolving(true);
       await Promise.all(
         unresolvedIdx.map(async (i) => {
+          // 1. Try USDA runtime first — works without OpenAI, inherits Ukrainian translation
+          const namePart = getNamePart(segments[i].raw);
+          if (namePart.length >= 2) {
+            const usdaFood = await resolveUsdaFoodByName(namePart);
+            if (usdaFood) {
+              segments[i] = { ...segments[i], food: usdaFood };
+              return;
+            }
+          }
+          // 2. AI alias-learning fallback (requires OpenAI key on server)
           const resolved = await resolveViaAI(segments[i].raw);
           if (resolved) {
-            // FoodItem.aliases was mutated — re-parse to pick up the new mapping
             segments[i] = parseMealSegment(segments[i].raw);
           }
         }),
