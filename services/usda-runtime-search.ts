@@ -266,7 +266,15 @@ export async function searchUsdaRuntime(
     const res = await fetch(url, { signal: controller.signal });
 
     if (!res.ok) {
-      if (__DEV__) console.warn('[usda-runtime] server returned', res.status);
+      if (res.status === 429) {
+        console.warn(
+          '[usda-runtime] USDA rate limit (429). DEMO_KEY is exhausted.' +
+          ' Add a free USDA_API_KEY to server/.env.local:' +
+          ' https://fdc.nal.usda.gov/api-guide.html',
+        );
+      } else if (__DEV__) {
+        console.warn('[usda-runtime] server returned', res.status);
+      }
       return [];
     }
 

@@ -72,7 +72,17 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
     });
 
     if (!fdcRes.ok) {
-      res.json({ foods: [] });
+      if (fdcRes.status === 429) {
+        console.error(
+          '[usda-search] FDC rate limit hit (429). DEMO_KEY exhausted.' +
+          ' Register a free key at https://fdc.nal.usda.gov/api-guide.html' +
+          ' and set USDA_API_KEY in server/.env.local',
+        );
+        res.status(429).json({ error: 'USDA rate limit exceeded' });
+      } else {
+        console.error('[usda-search] FDC returned', fdcRes.status);
+        res.json({ foods: [] });
+      }
       return;
     }
 
