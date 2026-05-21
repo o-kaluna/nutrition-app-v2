@@ -26,10 +26,13 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const q = query.trim();
   if (q.length < 3) return [];
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5_000);
+
   try {
     const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(q)}`;
     if (__DEV__) console.log('[usda-runtime] GET', url);
-    const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+    const res = await fetch(url, { signal: controller.signal });
 
     if (!res.ok) {
       if (__DEV__) console.warn('[usda-runtime] server returned', res.status);
@@ -47,5 +50,7 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   } catch (err) {
     if (__DEV__) console.warn('[usda-runtime] fetch error:', err);
     return [];
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
