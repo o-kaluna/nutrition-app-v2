@@ -50,37 +50,40 @@ export default function QuickMealScreen() {
       .filter(Boolean);
     if (lines.length === 0) return;
 
-    let segments = lines.map(parseMealSegment);
+    const initial = lines.map(parseMealSegment);
 
-    // USDA + AI fallback — only for unresolved segments (food === null)
-    const unresolvedIdx = segments
-      .map((seg, i) => (seg.food === null ? i : -1))
-      .filter((i) => i >= 0);
-
-    if (unresolvedIdx.length > 0) {
-      setResolving(true);
-      await Promise.all(
-        unresolvedIdx.map(async (i) => {
-          // 1. Try USDA runtime first — works without OpenAI, inherits Ukrainian translation
-          const namePart = getNamePart(segments[i].raw);
-          if (namePart.length >= 2) {
-            const usdaFood = await resolveUsdaFoodByName(namePart);
-            if (usdaFood) {
-              segments[i] = { ...segments[i], food: usdaFood };
-              return;
-            }
-          }
-          // 2. AI alias-learning fallback (requires OpenAI key on server)
-          const resolved = await resolveViaAI(segments[i].raw);
-          if (resolved) {
-            segments[i] = parseMealSegment(segments[i].raw);
-          }
-        }),
-      );
-      setResolving(false);
+    if (!initial.some((s) => s.food === null)) {
+      setParsed(initial);
+      return;
     }
 
-    setParsed(segments);
+    setResolving(true);
+
+    // Map every segment; unresolved ones go through USDA then AI fallback.
+    // Returns a new array — no in-place mutation.
+    const resolved = await Promise.all(
+      initial.map(async (seg) => {
+        if (seg.food !== null) return seg;
+
+        // 1. USDA runtime — works without OpenAI, inherits Ukrainian translation
+        const namePart = getNamePart(seg.raw);
+        if (__DEV__) console.log('[qm-fallback] unresolved:', JSON.stringify(seg.raw), '→ namePart:', JSON.stringify(namePart));
+        if (namePart.length >= 2) {
+          const usdaFood = await resolveUsdaFoodByName(namePart);
+          if (__DEV__) console.log('[qm-fallback] USDA result:', usdaFood ? usdaFood.displayName : 'null');
+          if (usdaFood) return { ...seg, food: usdaFood };
+        }
+
+        // 2. AI alias-learning fallback (requires OpenAI key on server)
+        const aiResolved = await resolveViaAI(seg.raw);
+        if (aiResolved) return parseMealSegment(seg.raw);
+
+        return seg;
+      }),
+    );
+
+    setResolving(false);
+    setParsed(resolved);
   }
 
   function handleConfirm() {

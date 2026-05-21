@@ -65,7 +65,7 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const usdaQ = QUERY_TRANSLATIONS[q.toLowerCase()] ?? q;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5_000);
+  const timeoutId = setTimeout(() => controller.abort(), 10_000);
 
   try {
     const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(usdaQ)}`;
