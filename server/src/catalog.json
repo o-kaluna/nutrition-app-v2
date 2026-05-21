@@ -1,11 +1,11 @@
 [
-  { "id": "1",  "name": "Chicken breast" },
+  { "id": "1",  "name": "Chicken breast, raw" },
   { "id": "2",  "name": "White rice, cooked" },
   { "id": "3",  "name": "Egg" },
   { "id": "4",  "name": "Banana" },
   { "id": "5",  "name": "Greek yogurt 2%" },
   { "id": "6",  "name": "Oatmeal, dry" },
-  { "id": "7",  "name": "Salmon" },
+  { "id": "7",  "name": "Salmon, raw" },
   { "id": "8",  "name": "Pasta, cooked" },
   { "id": "9",  "name": "Bread, whole wheat" },
   { "id": "10", "name": "Olive oil" },

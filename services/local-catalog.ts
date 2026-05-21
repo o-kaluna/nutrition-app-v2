@@ -5,13 +5,24 @@ import type { FoodItem } from '@/stores/types';
 // Macros (calories/protein/fat/carbs) and micronutrients are per 100 g.
 // Micronutrient values: USDA FoodData Central; undefined = not yet sourced.
 // IDs are stable — never reassign or reuse a retired ID.
+//
+// ─── Nutrition value convention ───────────────────────────────────────────────
+// • Values represent the EXACT food variant named in canonicalName.
+// • Raw-state foods (e.g. "Chicken breast, raw") use pre-cook weight and composition.
+// • Cooked-state foods (e.g. "Pasta, cooked") use drained post-cook weight.
+// • Fat-percent milk/dairy variants are nutritionally distinct records — do NOT
+//   copy values between them.  Protein in Eastern European milk is approximately
+//   constant across fat levels (2.8–3.2 g) so small cross-variant variation is
+//   expected and intentional.
+// • Calorie values follow USDA Atwater general factors and will differ slightly
+//   from simple 4·P + 9·F + 4·C arithmetic — this is expected and correct.
 
 export const CORE_FOODS: FoodItem[] = [
   // ── id 1 ──────────────────────────────────────────────────────────────────
   {
     id: '1',
-    canonicalName: 'Chicken breast',
-    displayName: 'Chicken breast',
+    canonicalName: 'Chicken breast, raw',
+    displayName: 'Chicken breast, raw',
     brand: 'Generic',
     sourceType: 'core',
     caloriesPer100g: 165,
@@ -150,8 +161,8 @@ export const CORE_FOODS: FoodItem[] = [
   // ── id 7 ──────────────────────────────────────────────────────────────────
   {
     id: '7',
-    canonicalName: 'Salmon',
-    displayName: 'Salmon',
+    canonicalName: 'Salmon, raw',
+    displayName: 'Salmon, raw',
     brand: 'Generic',
     sourceType: 'core',
     caloriesPer100g: 208,
@@ -221,7 +232,7 @@ export const CORE_FOODS: FoodItem[] = [
     caloriesPer100g: 121,
     proteinPer100g: 17,
     fatPer100g: 5,
-    carbsPer100g: 3,
+    carbsPer100g: 2,    // тvorog 5% (Eastern European style): ~2 g lactose; 17×4+5×9+2×4=121 ✓
     defaultServingLabel: 'portion',
     defaultServingGrams: 150,
     aliases: ['cottage cheese', 'cottage', 'tvorog', 'творог', 'сир'],
