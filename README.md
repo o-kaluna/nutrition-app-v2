@@ -68,11 +68,18 @@ EXPO_PUBLIC_API_BASE_URL=http://localhost:3001
 **2. Configure the server** — create `server/.env.local`:
 
 ```
-OPENAI_API_KEY=sk-...
+OPENAI_API_KEY=sk-...      # AI fallback (optional)
+USDA_API_KEY=your_key_here # USDA runtime search (Stage 2)
 PORT=3001
 ```
 
-> ⚠️ `OPENAI_API_KEY` must never appear in the Expo app or be prefixed with `EXPO_PUBLIC_`.
+> ⚠️ Neither key must appear in the Expo app or be prefixed with `EXPO_PUBLIC_`.
+
+**Getting a free USDA API key:** register at <https://fdc.nal.usda.gov/api-guide.html>.
+The `DEMO_KEY` fallback has very low rate limits (30 req/hr, 50 req/day) and is **not
+suitable for real testing** — USDA runtime search will silently return empty results once
+the quota is exhausted. If you see `[usda-runtime] USDA rate limit (429)` in dev logs,
+the key is exhausted and must be replaced.
 
 **3. Start the server**:
 
@@ -91,7 +98,11 @@ npm run dev:server
 | `services/parser.ts` | Deterministic multilingual meal parser |
 | `services/ai-resolver.ts` | AI fallback client (calls backend) |
 | `services/mock-data.ts` | Seed food catalog (source of truth) |
+| `services/usda-catalog.ts` | Stage 1 static USDA sample (bundled at build time) |
+| `services/usda-runtime-search.ts` | Stage 2 runtime USDA search client + candidate scoring |
+| `services/usda-importer.ts` | USDA FoodData Central normalizer / rejection rules |
 | `server/src/resolve.ts` | AI fallback route handler |
+| `server/src/usda-search.ts` | USDA FDC proxy (`GET /api/food/usda-search`) |
 | `server/src/catalog.json` | `{id,name}[]` mirror of `mock-data.ts` |
 | `server/src/index.ts` | Express entry point |
 
