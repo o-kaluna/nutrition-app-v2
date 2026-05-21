@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { ScreenShell } from '@/components/ui/ScreenShell';
@@ -8,7 +8,9 @@ import { Radius, Typography } from '@/constants/theme';
 import { searchLocal } from '@/services/local-resolver';
 import { mockFavorites, mockFoods, mockRecents } from '@/services/mock-data';
 import { USDA_FOODS } from '@/services/usda-catalog';
+import { searchUsdaRuntime } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
+import type { FoodItem } from '@/stores/types';
 
 // Explicit substring match on USDA canonical names.
 // Runs after local resolver so local results always take priority.
@@ -35,15 +37,48 @@ export default function FoodSearchScreen() {
   const router = useRouter();
   const { addToDraft, draft } = useMealStore();
   const [query, setQuery] = useState('');
+  const [runtimeUsdaFoods, setRuntimeUsdaFoods] = useState<FoodItem[]>([]);
+  const [isRuntimeSearching, setIsRuntimeSearching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isDefaultState = query.trim().length === 0;
   const localResults = isDefaultState ? [] : searchLocal(query).map((r) => r.food);
   const localIds = new Set(localResults.map((f) => f.id));
   const usdaResults = isDefaultState ? [] : searchUsdaFoods(query).filter((f) => !localIds.has(f.id));
   const filtered = isDefaultState ? DEFAULT_DISPLAY : [...localResults, ...usdaResults];
+  const allStaticIds = new Set(filtered.map((f) => f.id));
+  const runtimeUsdaFiltered = runtimeUsdaFoods.filter((f) => !allStaticIds.has(f.id));
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const q = query.trim();
+    if (q.length < 3) {
+      setRuntimeUsdaFoods([]);
+      setIsRuntimeSearching(false);
+      return;
+    }
+    setIsRuntimeSearching(true);
+    debounceRef.current = setTimeout(() => {
+      searchUsdaRuntime(q)
+        .then((results) => {
+          setRuntimeUsdaFoods(results);
+          setIsRuntimeSearching(false);
+        })
+        .catch(() => {
+          setRuntimeUsdaFoods([]);
+          setIsRuntimeSearching(false);
+        });
+    }, 400);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [query]);
 
   function handleAdd(foodId: string) {
-    const food = mockFoods.find((f) => f.id === foodId)!;
+    const food =
+      mockFoods.find((f) => f.id === foodId) ??
+      runtimeUsdaFoods.find((f) => f.id === foodId);
+    if (!food) return;
     addToDraft(food);
     router.push('/meal-review');
   }
@@ -69,7 +104,7 @@ export default function FoodSearchScreen() {
         {isDefaultState && filtered.length > 0 && (
           <Text style={styles.sectionLabel}>Favorites &amp; recent</Text>
         )}
-        {!isDefaultState && filtered.length === 0 && (
+        {!isDefaultState && filtered.length === 0 && runtimeUsdaFiltered.length === 0 && !isRuntimeSearching && (
           <Text style={styles.empty}>No foods found for &ldquo;{query}&rdquo;</Text>
         )}
         {filtered.map((food) => (
@@ -88,6 +123,27 @@ export default function FoodSearchScreen() {
             <Text style={styles.serving}>{food.defaultServingGrams} g</Text>
           </TouchableOpacity>
         ))}
+        {!isDefaultState && runtimeUsdaFiltered.length > 0 && (
+          <>
+            <Text style={styles.sectionLabel}>More from USDA</Text>
+            {runtimeUsdaFiltered.map((food) => (
+              <TouchableOpacity
+                key={food.id}
+                style={styles.card}
+                activeOpacity={0.7}
+                onPress={() => handleAdd(food.id)}
+              >
+                <View style={styles.cardText}>
+                  <Text style={Typography.titleMedium}>{food.displayName}</Text>
+                  <Text style={Typography.bodyMedium}>
+                    {food.brand} · {food.caloriesPer100g} kcal/100g
+                  </Text>
+                </View>
+                <Text style={styles.serving}>{food.defaultServingGrams} g</Text>
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
       </ScrollView>
     </ScreenShell>
   );

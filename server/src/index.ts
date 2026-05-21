@@ -3,6 +3,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 
 import { resolveHandler } from './resolve';
+import { usdaSearchHandler } from './usda-search';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
@@ -24,6 +25,15 @@ const resolveLimiter = rateLimit({
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 app.post('/api/food/resolve', resolveLimiter, resolveHandler);
+
+const usdaSearchLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.get('/api/food/usda-search', usdaSearchLimiter, usdaSearchHandler);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });
