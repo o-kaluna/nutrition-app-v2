@@ -58,7 +58,7 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
 
   const apiKey = process.env.USDA_API_KEY;
   if (!apiKey) {
-    // No key configured — return empty; client handles gracefully
+    console.warn('[usda-search] USDA_API_KEY not set — add it to server/.env.local');
     res.json({ foods: [] });
     return;
   }

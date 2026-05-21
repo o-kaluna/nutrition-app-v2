@@ -1,3 +1,6 @@
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
+
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
