@@ -17,7 +17,11 @@ import { useMealStore } from '@/stores/meal-store';
 function searchUsdaFoods(query: string) {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
-  return USDA_FOODS.filter((f) => f.canonicalName.toLowerCase().includes(q));
+  return USDA_FOODS.filter(
+    (f) =>
+      f.canonicalName.toLowerCase().includes(q) ||
+      (f.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
+  );
 }
 
 // Empty-query default: favorites first, then non-duplicate recents.

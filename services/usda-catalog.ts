@@ -1,6 +1,6 @@
-import type { FoodItem } from '@/stores/types';
-import { normalizeUsdaFood } from '@/services/usda-importer';
 import type { USDAFoodItem } from '@/services/usda-importer';
+import { normalizeUsdaFood } from '@/services/usda-importer';
+import type { FoodItem } from '@/stores/types';
 
 // ─── Stage 1: Static USDA sample ──────────────────────────────────────────────
 // A tiny curated slice of USDA FoodData Central data bundled at build time.
@@ -87,7 +87,20 @@ const RAW_USDA_SAMPLE: USDAFoodItem[] = [
   },
 ];
 
+// ─── Curated aliases for Stage 1 USDA sample ─────────────────────────────────
+// Keyed by fdcId.  Includes Ukrainian transliterations / native terms used by
+// the founder.  Not sourced from USDA — explicitly curated per food.
+// Does NOT include generic terms owned by CORE_FOODS (e.g. 'рис' stays local).
+const USDA_ALIASES: Record<number, string[]> = {
+  171705: ['авокадо'],
+  168880: ['браун райс', 'бурий рис', 'коричневий рис'],
+  168482: ['батат', 'солодка картопля'],
+  171711: ['чорниця', 'блюберрі'],
+};
+
 // Pre-normalize at module load; items failing rejection rules are dropped.
+// Post-apply curated aliases keyed by fdcId.
 export const USDA_FOODS: FoodItem[] = RAW_USDA_SAMPLE
   .map(normalizeUsdaFood)
-  .filter((f): f is FoodItem => f !== null);
+  .filter((f): f is FoodItem => f !== null)
+  .map((f) => ({ ...f, aliases: USDA_ALIASES[Number(f.sourceRef)] ?? [] }));
