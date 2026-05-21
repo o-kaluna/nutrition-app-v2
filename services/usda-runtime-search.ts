@@ -16,6 +16,31 @@ import type { FoodItem } from '@/stores/types';
 
 const MAX_RUNTIME_RESULTS = 5;
 
+// Narrow Ukrainian→English lookup for USDA FDC queries.
+// USDA FDC only understands English; this translates whole-query Ukrainian terms
+// before the request is sent. Does not affect local search or UI in any way.
+const QUERY_TRANSLATIONS: Record<string, string> = {
+  'огірок':    'cucumber',
+  'огірки':    'cucumber',
+  'кориця':    'cinnamon',
+  'морква':    'carrot',
+  'морквина':  'carrot',
+  'цибуля':    'onion',
+  'часник':    'garlic',
+  'полуниця':  'strawberry',
+  'малина':    'raspberry',
+  'ананас':    'pineapple',
+  'кавун':     'watermelon',
+  'диня':      'melon',
+  'гречка':    'buckwheat',
+  'буряк':     'beet',
+  'перець':    'pepper',
+  'горох':     'peas',
+  'квасоля':   'beans',
+  'нут':       'chickpeas',
+  'сочевиця':  'lentils',
+};
+
 export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
   if (!apiBase) {
@@ -26,11 +51,13 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const q = query.trim();
   if (q.length < 3) return [];
 
+  const usdaQ = QUERY_TRANSLATIONS[q.toLowerCase()] ?? q;
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5_000);
 
   try {
-    const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(q)}`;
+    const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(usdaQ)}`;
     if (__DEV__) console.log('[usda-runtime] GET', url);
     const res = await fetch(url, { signal: controller.signal });
 

@@ -56,12 +56,7 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
     return;
   }
 
-  const apiKey = process.env.USDA_API_KEY;
-  if (!apiKey) {
-    console.warn('[usda-search] USDA_API_KEY not set — add it to server/.env.local');
-    res.json({ foods: [] });
-    return;
-  }
+  const apiKey = process.env.USDA_API_KEY ?? 'DEMO_KEY';
 
   try {
     const url = new URL(`${FDC_BASE}/foods/search`);
