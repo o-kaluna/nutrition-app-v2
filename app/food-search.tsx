@@ -7,7 +7,18 @@ import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
 import { searchLocal } from '@/services/local-resolver';
 import { mockFavorites, mockFoods, mockRecents } from '@/services/mock-data';
+import { USDA_FOODS } from '@/services/usda-catalog';
 import { useMealStore } from '@/stores/meal-store';
+
+// Explicit substring match on USDA canonical names.
+// Runs after local resolver so local results always take priority.
+// This guarantees USDA foods surface for typed queries without relying
+// solely on the resolver's confidence-scoring path.
+function searchUsdaFoods(query: string) {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  return USDA_FOODS.filter((f) => f.canonicalName.toLowerCase().includes(q));
+}
 
 // Empty-query default: favorites first, then non-duplicate recents.
 // Intentionally small — must not grow unbounded when external food arrays land.
@@ -22,9 +33,10 @@ export default function FoodSearchScreen() {
   const [query, setQuery] = useState('');
 
   const isDefaultState = query.trim().length === 0;
-  const filtered = isDefaultState
-    ? DEFAULT_DISPLAY
-    : searchLocal(query).map((r) => r.food);
+  const localResults = isDefaultState ? [] : searchLocal(query).map((r) => r.food);
+  const localIds = new Set(localResults.map((f) => f.id));
+  const usdaResults = isDefaultState ? [] : searchUsdaFoods(query).filter((f) => !localIds.has(f.id));
+  const filtered = isDefaultState ? DEFAULT_DISPLAY : [...localResults, ...usdaResults];
 
   function handleAdd(foodId: string) {
     const food = mockFoods.find((f) => f.id === foodId)!;
