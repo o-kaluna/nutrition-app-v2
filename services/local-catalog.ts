@@ -1,9 +1,13 @@
 import type { FoodItem } from '@/stores/types';
 
 // ─── Core local food catalog ──────────────────────────────────────────────────
-// Single authoritative source for core-food definitions and their aliases.
+// Single authoritative source for core-food definitions, aliases, and nutrition.
+// Macros (calories/protein/fat/carbs) and micronutrients are per 100 g.
+// Micronutrient values: USDA FoodData Central; undefined = not yet sourced.
+// IDs are stable — never reassign or reuse a retired ID.
 
 export const CORE_FOODS: FoodItem[] = [
+  // ── id 1 ──────────────────────────────────────────────────────────────────
   {
     id: '1',
     canonicalName: 'Chicken breast',
@@ -18,7 +22,37 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingGrams: 120,
     aliases: ['chicken', 'chicken breast', 'курка', 'курятина', 'куряче', 'курячо', 'курицa'],
     isFavorite: true,
+    micronutrientsPer100g: {
+      vitaminB12_mcg: 0.3,
+      iron_mg: 0.7,
+      potassium_mg: 256,
+      sodium_mg: 74,
+      zinc_mg: 1.0,
+    },
   },
+  // ── id 2 ──────────────────────────────────────────────────────────────────
+  {
+    id: '2',
+    canonicalName: 'White rice, cooked',
+    displayName: 'White rice, cooked',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 130,
+    proteinPer100g: 2.7,
+    fatPer100g: 0.3,
+    carbsPer100g: 28,
+    defaultServingLabel: 'cup',
+    defaultServingGrams: 158,
+    aliases: ['rice', 'white rice', 'рис', 'рисом', 'рису', 'cooked rice', 'варений рис', 'рис варений', 'рис cooked'],
+    micronutrientsPer100g: {
+      iron_mg: 0.2,
+      magnesium_mg: 12,
+      potassium_mg: 35,
+      folate_mcg: 3,
+      fiber_g: 0.4,
+    },
+  },
+  // ── id 3 ──────────────────────────────────────────────────────────────────
   {
     id: '3',
     canonicalName: 'Egg',
@@ -33,7 +67,18 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingGrams: 50,
     aliases: ['egg', 'eggs', 'яйце', 'яйця', 'яєць', 'яйцо'],
     isFavorite: true,
+    micronutrientsPer100g: {
+      vitaminA_mcg: 160,
+      vitaminD_mcg: 2.0,
+      vitaminB12_mcg: 1.11,
+      folate_mcg: 44,
+      calcium_mg: 56,
+      iron_mg: 1.75,
+      potassium_mg: 138,
+      zinc_mg: 1.29,
+    },
   },
+  // ── id 4 ──────────────────────────────────────────────────────────────────
   {
     id: '4',
     canonicalName: 'Banana',
@@ -47,7 +92,15 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'piece',
     defaultServingGrams: 118,
     aliases: ['banana', 'bananas', 'банан', 'банана', 'банани', 'бананів'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 8.7,
+      folate_mcg: 20,
+      magnesium_mg: 27,
+      potassium_mg: 358,
+      fiber_g: 2.6,
+    },
   },
+  // ── id 5 ──────────────────────────────────────────────────────────────────
   {
     id: '5',
     canonicalName: 'Greek yogurt 2%',
@@ -62,7 +115,15 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingGrams: 170,
     aliases: ['yogurt', 'yoghurt', 'greek yogurt', 'йогурт', 'грецький йогурт'],
     isFavorite: true,
+    micronutrientsPer100g: {
+      vitaminB12_mcg: 0.75,
+      calcium_mg: 111,
+      potassium_mg: 141,
+      sodium_mg: 36,
+      zinc_mg: 0.52,
+    },
   },
+  // ── id 6 ──────────────────────────────────────────────────────────────────
   {
     id: '6',
     canonicalName: 'Oatmeal, dry',
@@ -76,7 +137,40 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'cup',
     defaultServingGrams: 80,
     aliases: ['oatmeal', 'oats', 'вівсянка', 'вівсяна каша', 'овсянка'],
+    micronutrientsPer100g: {
+      folate_mcg: 56,
+      calcium_mg: 54,
+      iron_mg: 3.9,
+      magnesium_mg: 138,
+      potassium_mg: 362,
+      zinc_mg: 4.0,
+      fiber_g: 10.6,
+    },
   },
+  // ── id 7 ──────────────────────────────────────────────────────────────────
+  {
+    id: '7',
+    canonicalName: 'Salmon',
+    displayName: 'Salmon',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 208,
+    proteinPer100g: 20,
+    fatPer100g: 13,
+    carbsPer100g: 0,
+    defaultServingLabel: 'portion',
+    defaultServingGrams: 120,
+    aliases: ['salmon', 'лосось'],
+    micronutrientsPer100g: {
+      vitaminD_mcg: 11.1,
+      vitaminB12_mcg: 3.2,
+      iron_mg: 0.34,
+      potassium_mg: 363,
+      sodium_mg: 59,
+      zinc_mg: 0.64,
+    },
+  },
+  // ── id 8 ──────────────────────────────────────────────────────────────────
   {
     id: '8',
     canonicalName: 'Pasta, cooked',
@@ -90,7 +184,15 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'cup',
     defaultServingGrams: 140,
     aliases: ['pasta', 'spaghetti', 'макарони', 'макаронів', 'паста', 'спагеті'],
+    micronutrientsPer100g: {
+      folate_mcg: 7,
+      iron_mg: 1.3,
+      magnesium_mg: 18,
+      potassium_mg: 44,
+      fiber_g: 1.8,
+    },
   },
+  // ── id 10 ─────────────────────────────────────────────────────────────────
   {
     id: '10',
     canonicalName: 'Olive oil',
@@ -104,7 +206,34 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'tbsp',
     defaultServingGrams: 14,
     aliases: ['olive oil', 'oil', 'олія', 'оливкова олія', 'олива'],
+    micronutrientsPer100g: {
+      vitaminE_mg: 14.4,
+      sodium_mg: 2,
+    },
   },
+  // ── id 11 ─────────────────────────────────────────────────────────────────
+  {
+    id: '11',
+    canonicalName: 'Cottage cheese 5%',
+    displayName: 'Cottage cheese 5%',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 121,
+    proteinPer100g: 17,
+    fatPer100g: 5,
+    carbsPer100g: 3,
+    defaultServingLabel: 'portion',
+    defaultServingGrams: 150,
+    aliases: ['cottage cheese', 'cottage', 'tvorog', 'творог', 'сир'],
+    micronutrientsPer100g: {
+      vitaminB12_mcg: 0.43,
+      calcium_mg: 83,
+      potassium_mg: 84,
+      sodium_mg: 364,
+      zinc_mg: 0.4,
+    },
+  },
+  // ── id 16 ─────────────────────────────────────────────────────────────────
   {
     id: '16',
     canonicalName: 'Milk, whole 3.2%',
@@ -118,7 +247,15 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'glass',
     defaultServingGrams: 250,
     aliases: ['milk', 'whole milk', 'молоко', 'молока', 'молоку'],
+    micronutrientsPer100g: {
+      vitaminD_mcg: 0.05,
+      vitaminB12_mcg: 0.45,
+      calcium_mg: 113,
+      potassium_mg: 150,
+      sodium_mg: 44,
+    },
   },
+  // ── id 17 ─────────────────────────────────────────────────────────────────
   {
     id: '17',
     canonicalName: 'White rice, dry',
@@ -132,7 +269,82 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'cup',
     defaultServingGrams: 90,
     aliases: ['rice', 'white rice', 'рис', 'рисом', 'рису', 'dry rice', 'raw rice', 'рис сирий', 'сирий рис', 'рис сухий', 'сухий рис', 'рис dry'],
+    micronutrientsPer100g: {
+      folate_mcg: 8,
+      iron_mg: 0.8,
+      magnesium_mg: 25,
+      potassium_mg: 115,
+      fiber_g: 1.3,
+    },
   },
+  // ── id 18 ─────────────────────────────────────────────────────────────────
+  {
+    id: '18',
+    canonicalName: 'Milk 2.5%',
+    displayName: 'Milk 2.5%',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 52,
+    proteinPer100g: 2.8,
+    fatPer100g: 2.5,
+    carbsPer100g: 4.7,
+    defaultServingLabel: 'glass',
+    defaultServingGrams: 250,
+    aliases: ['milk 2.5%', 'молоко 2.5%', 'молоко 2,5%'],
+    micronutrientsPer100g: {
+      vitaminD_mcg: 0.04,
+      vitaminB12_mcg: 0.42,
+      calcium_mg: 120,
+      potassium_mg: 150,
+      sodium_mg: 44,
+    },
+  },
+  // ── id 19 ─────────────────────────────────────────────────────────────────
+  {
+    id: '19',
+    canonicalName: 'Milk 1%',
+    displayName: 'Milk 1%',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 42,
+    proteinPer100g: 3.0,
+    fatPer100g: 1.0,
+    carbsPer100g: 4.8,
+    defaultServingLabel: 'glass',
+    defaultServingGrams: 250,
+    aliases: ['milk 1%', 'молоко 1%'],
+    micronutrientsPer100g: {
+      vitaminD_mcg: 0.03,
+      vitaminB12_mcg: 0.40,
+      calcium_mg: 119,
+      potassium_mg: 150,
+      sodium_mg: 45,
+    },
+  },
+  // ── id 20 ─────────────────────────────────────────────────────────────────
+  {
+    id: '20',
+    canonicalName: 'Apricot',
+    displayName: 'Apricot',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 48,
+    proteinPer100g: 1.4,
+    fatPer100g: 0.4,
+    carbsPer100g: 11.1,
+    defaultServingLabel: 'piece',
+    defaultServingGrams: 50,
+    aliases: ['apricot', 'apricots', 'абрикос', 'абрикоса', 'абрикоси', 'абрикосів'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 10.0,
+      vitaminA_mcg: 96,
+      folate_mcg: 9,
+      iron_mg: 0.39,
+      potassium_mg: 259,
+      fiber_g: 2.0,
+    },
+  },
+  // ── id 21 ─────────────────────────────────────────────────────────────────
   {
     id: '21',
     canonicalName: 'Potato',
@@ -146,5 +358,59 @@ export const CORE_FOODS: FoodItem[] = [
     defaultServingLabel: 'piece',
     defaultServingGrams: 150,
     aliases: ['potato', 'potatoes', 'картопля', 'картоплі', 'картоплю', 'картошка'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 19.7,
+      folate_mcg: 16,
+      iron_mg: 0.78,
+      magnesium_mg: 23,
+      potassium_mg: 425,
+      fiber_g: 2.2,
+    },
+  },
+  // ── id 22 ─────────────────────────────────────────────────────────────────
+  {
+    id: '22',
+    canonicalName: 'Tomato',
+    displayName: 'Tomato',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 18,
+    proteinPer100g: 0.9,
+    fatPer100g: 0.2,
+    carbsPer100g: 3.9,
+    defaultServingLabel: 'piece',
+    defaultServingGrams: 150,
+    aliases: ['tomato', 'tomatoes', 'помідор', 'помідори', 'помідорів', 'помідора', 'томат', 'томати'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 13.7,
+      vitaminA_mcg: 42,
+      folate_mcg: 15,
+      iron_mg: 0.27,
+      potassium_mg: 237,
+      fiber_g: 1.2,
+    },
+  },
+  // ── id 23 ─────────────────────────────────────────────────────────────────
+  {
+    id: '23',
+    canonicalName: 'Orange',
+    displayName: 'Orange',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 47,
+    proteinPer100g: 0.9,
+    fatPer100g: 0.1,
+    carbsPer100g: 11.8,
+    defaultServingLabel: 'piece',
+    defaultServingGrams: 150,
+    aliases: ['orange', 'oranges', 'апельсин', 'апельсини', 'апельсинів', 'апельсина'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 53.2,
+      vitaminA_mcg: 11,
+      folate_mcg: 30,
+      calcium_mg: 40,
+      potassium_mg: 181,
+      fiber_g: 2.4,
+    },
   },
 ];

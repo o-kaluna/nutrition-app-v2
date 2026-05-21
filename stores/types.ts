@@ -15,6 +15,26 @@ export interface DailyTotals {
   carbs: number;
 }
 
+// ─── Micronutrient structure ──────────────────────────────────────────────────
+// All fields optional: undefined = not yet researched (not the same as zero).
+// Populate only from trusted sources (USDA FoodData Central or equivalent).
+
+export interface MicronutrientsPer100g {
+  vitaminC_mg?: number;    // Vitamin C (ascorbic acid)
+  vitaminA_mcg?: number;   // Vitamin A (retinol activity equivalents)
+  vitaminD_mcg?: number;   // Vitamin D (D2 + D3)
+  vitaminE_mg?: number;    // Vitamin E (alpha-tocopherol)
+  vitaminB12_mcg?: number; // Vitamin B12 (cobalamin)
+  folate_mcg?: number;     // Folate / Vitamin B9
+  calcium_mg?: number;
+  iron_mg?: number;
+  magnesium_mg?: number;
+  potassium_mg?: number;
+  sodium_mg?: number;
+  zinc_mg?: number;
+  fiber_g?: number;        // Dietary fiber
+}
+
 export interface FoodItem {
   id: string;
   canonicalName: string;
@@ -30,6 +50,7 @@ export interface FoodItem {
   defaultServingLabel?: string;
   aliases?: string[];
   isFavorite?: boolean;
+  micronutrientsPer100g?: MicronutrientsPer100g;
 }
 
 export interface ResolvedFood {
