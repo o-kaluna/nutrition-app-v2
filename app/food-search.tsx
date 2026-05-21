@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -35,8 +35,9 @@ const DEFAULT_DISPLAY = (() => {
 
 export default function FoodSearchScreen() {
   const router = useRouter();
+  const { q } = useLocalSearchParams<{ q?: string }>();
   const { addToDraft, draft } = useMealStore();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(q ?? '');
   const [runtimeUsdaFoods, setRuntimeUsdaFoods] = useState<FoodItem[]>([]);
   const [isRuntimeSearching, setIsRuntimeSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);

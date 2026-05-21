@@ -90,6 +90,13 @@ export default function QuickMealScreen() {
     router.push('/meal-review');
   }
 
+  function handleSearchForItem(namePart: string) {
+    if (parsed) {
+      parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
+    }
+    router.push({ pathname: '/food-search', params: { q: namePart || '' } });
+  }
+
   return (
     <ScreenShell title="Quick meal">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
@@ -138,6 +145,23 @@ export default function QuickMealScreen() {
                     <Text style={[Typography.bodyMedium, { color: AppColors.danger }]}>Not recognised — skipped</Text>
                   )}
                 </View>
+                {p.food ? (
+                  <TouchableOpacity
+                    style={styles.parsedRemoveBtn}
+                    onPress={() => setParsed((prev) => prev!.filter((_, j) => j !== i))}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.parsedRemoveBtnText}>✕</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.parsedSearchBtn}
+                    onPress={() => handleSearchForItem(getNamePart(p.raw) || p.raw.trim())}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.parsedSearchBtnText}>Search</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             ))}
           </View>
@@ -258,5 +282,30 @@ const styles = StyleSheet.create({
     color: AppColors.ink,
     fontSize: 15,
     fontWeight: '800',
+  },
+  parsedRemoveBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: Radius.full,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  parsedRemoveBtnText: {
+    fontSize: 13,
+    color: AppColors.danger,
+    fontWeight: '700',
+  },
+  parsedSearchBtn: {
+    backgroundColor: AppColors.primary,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
+  },
+  parsedSearchBtnText: {
+    color: AppColors.white,
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
