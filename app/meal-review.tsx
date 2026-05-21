@@ -59,20 +59,34 @@ export default function MealReviewScreen() {
 
         {/* Draft items */}
         <View style={styles.card}>
-          <Text style={Typography.labelLarge}>Draft items</Text>
+          <Text style={Typography.labelLarge}>Draft items{draft.length > 0 ? ` (${draft.length})` : ''}</Text>
           {draft.length === 0 ? (
-            <Text style={Typography.bodyMedium}>
-              No items yet. Go back and add some food.
-            </Text>
+            <View style={styles.emptyState}>
+              <Text style={Typography.bodyMedium}>No items yet.</Text>
+              <TouchableOpacity
+                style={styles.emptyAddBtn}
+                onPress={() => router.push('/food-search')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.emptyAddBtnText}>Search food</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
-            draft.map((e) => (
-              <DraftRow
-                key={e.key}
-                entry={e}
-                onGramsChange={(g) => updateDraftGrams(e.key, g)}
-                onRemove={() => removeFromDraft(e.key)}
-              />
-            ))
+            <>
+              {draft.map((e) => (
+                <DraftRow
+                  key={e.key}
+                  entry={e}
+                  onGramsChange={(g) => updateDraftGrams(e.key, g)}
+                  onRemove={() => removeFromDraft(e.key)}
+                />
+              ))}
+              <View style={styles.addMoreRow}>
+                <TouchableOpacity onPress={() => router.push('/food-search')} activeOpacity={0.7}>
+                  <Text style={styles.addMoreText}>+ Add more food</Text>
+                </TouchableOpacity>
+              </View>
+            </>
           )}
         </View>
 
@@ -110,7 +124,7 @@ function DraftRow({
 
   const liveGrams = parseInt(raw, 10);
   const previewGrams = !isNaN(liveGrams) && liveGrams > 0 ? liveGrams : entry.grams;
-  const previewCalories = Math.round(calculateEntryNutrition(entry.food, previewGrams).calories);
+  const previewNutrition = roundNutrition(calculateEntryNutrition(entry.food, previewGrams));
 
   function handleChangeText(v: string) {
     setRaw(v);
@@ -128,9 +142,12 @@ function DraftRow({
     <View style={styles.draftRow}>
       <View style={styles.draftInfo}>
         <Text style={Typography.titleMedium} numberOfLines={1}>{entry.food.displayName}</Text>
-        <Text style={Typography.bodyMedium}>
-          {previewCalories} kcal
-        </Text>
+        <Text style={Typography.bodyMedium}>{previewNutrition.calories} kcal</Text>
+        <View style={styles.macroRow}>
+          <Text style={[styles.macroTag, styles.macroP]}>P {previewNutrition.protein.toFixed(1)}g</Text>
+          <Text style={[styles.macroTag, styles.macroF]}>F {previewNutrition.fat.toFixed(1)}g</Text>
+          <Text style={[styles.macroTag, styles.macroC]}>C {previewNutrition.carbs.toFixed(1)}g</Text>
+        </View>
       </View>
       <TextInput
         style={styles.gramsInput}
@@ -197,7 +214,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 4,
+    paddingVertical: 8,
   },
   draftInfo: { flex: 1, gap: 2 },
   gramsInput: {
@@ -219,16 +236,16 @@ const styles = StyleSheet.create({
     color: AppColors.muted,
   },
   removeBtn: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: Radius.full,
-    backgroundColor: AppColors.surfaceMuted,
+    backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
   removeBtnText: {
-    fontSize: 13,
-    color: AppColors.muted,
+    fontSize: 14,
+    color: AppColors.danger,
     fontWeight: '700',
   },
   summaryCard: {
@@ -261,5 +278,58 @@ const styles = StyleSheet.create({
     color: AppColors.white,
     fontSize: 15,
     fontWeight: '800',
+  },
+  macroRow: {
+    flexDirection: 'row',
+    gap: 4,
+    marginTop: 2,
+  },
+  macroTag: {
+    fontSize: 11,
+    fontWeight: '700',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  macroP: {
+    backgroundColor: '#DBEAFE',
+    color: AppColors.protein,
+  },
+  macroF: {
+    backgroundColor: '#FEF3C7',
+    color: AppColors.fat,
+  },
+  macroC: {
+    backgroundColor: '#DCFCE7',
+    color: AppColors.carbs,
+  },
+  addMoreRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: AppColors.border,
+    paddingTop: 10,
+    marginTop: 2,
+    alignItems: 'center',
+  },
+  addMoreText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.primary,
+  },
+  emptyState: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  emptyAddBtn: {
+    backgroundColor: AppColors.primary,
+    borderRadius: Radius.md,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  emptyAddBtnText: {
+    color: AppColors.white,
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
