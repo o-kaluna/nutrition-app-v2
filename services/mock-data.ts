@@ -1,4 +1,5 @@
 import { CORE_FOODS } from '@/services/local-catalog';
+import { USDA_FOODS } from '@/services/usda-catalog';
 import type {
     DailyTotals,
     FoodItem,
@@ -27,21 +28,26 @@ const EXTRA_FOODS: FoodItem[] = [
 // Any external food array (USDA, OFF, custom) MUST be filtered against this set
 // before being spread into mockFoods.  This ensures no external item can shadow
 // a curated CORE_FOODS entry.  See docs/external-integration-contract.md §2.
-//
-// Usage (Stage 1 — USDA injection):
-//   const safeUsdaFoods = USDA_FOODS.filter(
-//     (f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()),
-//   );
-//   mockFoods = [...CORE_FOODS, ...safeUsdaFoods, ...EXTRA_FOODS].sort(...)
 export const CORE_FOOD_NAMES: ReadonlySet<string> = new Set(
   CORE_FOODS.map((f) => f.canonicalName.toLowerCase()),
 );
 
-// Core foods (with embedded aliases) + extras, kept in stable id order.
+// Core foods + USDA sample (deduped) + extras.
+// Sort: numeric IDs (core + extra) first in ascending order; namespaced IDs
+// (usda_*, off_*) follow alphabetically — ensures core foods always rank first
+// in any iteration-order-sensitive path.
 export const mockFoods: FoodItem[] = [
   ...CORE_FOODS,
+  ...USDA_FOODS.filter((f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase())),
   ...EXTRA_FOODS,
-].sort((a, b) => Number(a.id) - Number(b.id));
+].sort((a, b) => {
+  const aNum = Number(a.id);
+  const bNum = Number(b.id);
+  if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum; // numeric ids ascending
+  if (!isNaN(aNum)) return -1;                          // numeric before namespaced
+  if (!isNaN(bNum)) return 1;
+  return a.id.localeCompare(b.id);                      // namespaced alphabetically
+});
 
 // ---------------------------------------------------------------------------
 // Mock profile & targets
