@@ -9,7 +9,7 @@ import type { RequestHandler } from 'express';
 // nutrient-complete datasets.  Branded foods are excluded in this slice.
 
 const FDC_BASE = 'https://api.nal.usda.gov/fdc/v1';
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
 
 // ─── FDC API response shapes (subset of actual FDC JSON) ─────────────────────
 

@@ -15,6 +15,8 @@ import type { FoodItem } from '@/stores/types';
 // If absent or if the server is unreachable, returns [] silently.
 
 const MAX_RUNTIME_RESULTS = 5;
+const MAX_RUNTIME_CANDIDATES = 12;
+const DEBUG_USDA = __DEV__ && process.env.EXPO_PUBLIC_USDA_DEBUG === '1';
 
 // Narrow Ukrainian→English lookup for USDA FDC queries.
 // USDA FDC only understands English; this translates whole-query Ukrainian terms
@@ -49,6 +51,55 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
 };
 
 const BEST_MATCH_MIN_SCORE = 0.6;
+const CATEGORY_PREFIXES = new Set(['spice', 'spices', 'herb', 'herbs', 'vegetable', 'vegetables', 'fruit', 'fruits']);
+const INGREDIENT_HINTS = new Set([
+  'raw',
+  'fresh',
+  'uncooked',
+  'plain',
+  'whole',
+  'ground',
+  'powder',
+  'spice',
+  'spices',
+  'herb',
+  'herbs',
+]);
+const COMPOSITE_HINTS = new Set([
+  'bread',
+  'bagel',
+  'biscuit',
+  'cake',
+  'cookie',
+  'muffin',
+  'pastry',
+  'pie',
+  'roll',
+  'donut',
+  'doughnut',
+  'pizza',
+  'sandwich',
+  'burger',
+  'casserole',
+  'stew',
+  'soup',
+  'sauce',
+  'salad',
+  'cereal',
+  'granola',
+  'bar',
+  'snack',
+  'cracker',
+  'chip',
+  'chips',
+  'pickled',
+  'pickle',
+  'pickles',
+  'flavored',
+  'seasoned',
+  'candied',
+  'frosted',
+]);
 
 function normalizeQuery(query: string): string {
   return query
@@ -83,16 +134,55 @@ function scoreCandidateName(name: string, query: string): number {
   return 0;
 }
 
+function isIngredientQuery(queryTokens: string[]): boolean {
+  if (queryTokens.length === 0) return false;
+  if (queryTokens.some((t) => COMPOSITE_HINTS.has(t))) return false;
+  return queryTokens.length <= 2;
+}
+
+function ingredientBias(nameTokens: string[], queryTokens: string[]): number {
+  if (!isIngredientQuery(queryTokens)) return 0;
+
+  let bonus = 0;
+  if (nameTokens[0] === queryTokens[0]) bonus += 0.12;
+  if (nameTokens.length >= 2 && CATEGORY_PREFIXES.has(nameTokens[0]) && nameTokens[1] === queryTokens[0]) {
+    bonus += 0.15;
+  }
+  if (nameTokens.some((t) => INGREDIENT_HINTS.has(t) && !queryTokens.includes(t))) bonus += 0.08;
+
+  let penalty = 0;
+  for (const token of nameTokens) {
+    if (!COMPOSITE_HINTS.has(token) || queryTokens.includes(token)) continue;
+    penalty += token.startsWith('pickl') ? 0.35 : 0.25;
+  }
+  if (penalty > 0.45) penalty = 0.45;
+
+  return bonus - penalty;
+}
+
 function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem | null {
   if (results.length === 0) return null;
   const variants = buildQueryVariants(rawQuery);
   if (variants.length === 0) return null;
 
+  const queryTokens = tokenize(normalizeQuery(rawQuery));
+
   let best: { food: FoodItem; score: number } | null = null;
   for (const food of results) {
     const name = normalizeQuery(food.canonicalName);
-    const score = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
+    const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
+    if (baseScore <= 0) continue;
+    const score = baseScore + ingredientBias(tokenize(name), queryTokens);
     if (!best || score > best.score) best = { food, score };
+  }
+
+  if (DEBUG_USDA) {
+    console.log(
+      '[usda-runtime] best candidate',
+      best?.food?.canonicalName ?? 'none',
+      'score',
+      best?.score ?? 0,
+    );
   }
 
   if (!best || best.score < BEST_MATCH_MIN_SCORE) return null;
@@ -106,11 +196,14 @@ function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem 
  * Used by Quick Meal as a fallback when local resolution fails.
  */
 export async function resolveUsdaFoodByName(name: string): Promise<FoodItem | null> {
-  const results = await searchUsdaRuntime(name);
+  const results = await searchUsdaRuntime(name, { limit: MAX_RUNTIME_CANDIDATES });
   return pickBestUsdaCandidate(results, name);
 }
 
-export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
+export async function searchUsdaRuntime(
+  query: string,
+  options: { limit?: number } = {},
+): Promise<FoodItem[]> {
   const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
   if (!apiBase) {
     if (__DEV__) console.warn('[usda-runtime] EXPO_PUBLIC_API_BASE_URL not set — runtime USDA search disabled');
@@ -125,6 +218,8 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10_000);
 
+  const limit = options.limit ?? MAX_RUNTIME_RESULTS;
+
   try {
     const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(usdaQ)}`;
     if (__DEV__) console.log('[usda-runtime] GET', url);
@@ -136,13 +231,20 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
     }
 
     const data = (await res.json()) as { foods?: USDAFoodItem[] };
+    const rawFoods = data.foods ?? [];
+    if (DEBUG_USDA) console.log('[usda-runtime] raw count', rawFoods.length);
 
-    return (data.foods ?? [])
+    const normalized = rawFoods
       .map(normalizeUsdaFood)
-      .filter((f): f is FoodItem => f !== null)
+      .filter((f): f is FoodItem => f !== null);
+    if (DEBUG_USDA) console.log('[usda-runtime] normalized count', normalized.length);
+
+    const filtered = normalized
       // Enforce local-first: drop anything whose canonical name is owned by CORE_FOODS
-      .filter((f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()))
-      .slice(0, MAX_RUNTIME_RESULTS);
+      .filter((f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()));
+    if (DEBUG_USDA) console.log('[usda-runtime] filtered count', filtered.length);
+
+    return filtered.slice(0, limit);
   } catch (err) {
     if (__DEV__) console.warn('[usda-runtime] fetch error:', err);
     return [];
