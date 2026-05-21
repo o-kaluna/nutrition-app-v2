@@ -22,7 +22,14 @@ const MAX_RUNTIME_RESULTS = 5;
 const QUERY_TRANSLATIONS: Record<string, string> = {
   'огірок':    'cucumber',
   'огірки':    'cucumber',
+  'ogirok':    'cucumber',
+  'ohirok':    'cucumber',
+  'oripok':    'cucumber',
   'кориця':    'cinnamon',
+  'koritsya':  'cinnamon',
+  'koritsia':  'cinnamon',
+  'korytsya':  'cinnamon',
+  'korytsia':  'cinnamon',
   'морква':    'carrot',
   'морквина':  'carrot',
   'цибуля':    'onion',
@@ -41,6 +48,57 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'сочевиця':  'lentils',
 };
 
+const BEST_MATCH_MIN_SCORE = 0.6;
+
+function normalizeQuery(query: string): string {
+  return query
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0400-\u04ff\s]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildQueryVariants(query: string): string[] {
+  const normalized = normalizeQuery(query);
+  if (normalized.length === 0) return [];
+  const translated = QUERY_TRANSLATIONS[normalized] ?? normalized;
+  return Array.from(new Set([normalized, translated])).filter((q) => q.length > 0);
+}
+
+function tokenize(text: string): string[] {
+  return text.split(/\s+/).filter((w) => w.length > 1);
+}
+
+function scoreCandidateName(name: string, query: string): number {
+  if (!query) return 0;
+  if (name === query) return 1.0;
+  if (name.startsWith(query)) return 0.9;
+  if (name.includes(query)) return 0.8;
+  const queryTokens = tokenize(query);
+  const nameTokens = tokenize(name);
+  if (queryTokens.some((qt) => nameTokens.includes(qt))) return 0.7;
+  if (queryTokens.some((qt) => nameTokens.some((nt) => nt.startsWith(qt) || qt.startsWith(nt)))) {
+    return 0.6;
+  }
+  return 0;
+}
+
+function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem | null {
+  if (results.length === 0) return null;
+  const variants = buildQueryVariants(rawQuery);
+  if (variants.length === 0) return null;
+
+  let best: { food: FoodItem; score: number } | null = null;
+  for (const food of results) {
+    const name = normalizeQuery(food.canonicalName);
+    const score = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
+    if (!best || score > best.score) best = { food, score };
+  }
+
+  if (!best || best.score < BEST_MATCH_MIN_SCORE) return null;
+  return best.food;
+}
+
 /**
  * Resolves a single food name via USDA runtime search.
  * Returns the best match (first result after dedup/normalization) or null.
@@ -49,7 +107,7 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
  */
 export async function resolveUsdaFoodByName(name: string): Promise<FoodItem | null> {
   const results = await searchUsdaRuntime(name);
-  return results[0] ?? null;
+  return pickBestUsdaCandidate(results, name);
 }
 
 export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
@@ -59,10 +117,10 @@ export async function searchUsdaRuntime(query: string): Promise<FoodItem[]> {
     return [];
   }
 
-  const q = query.trim();
+  const q = normalizeQuery(query);
   if (q.length < 3) return [];
 
-  const usdaQ = QUERY_TRANSLATIONS[q.toLowerCase()] ?? q;
+  const usdaQ = QUERY_TRANSLATIONS[q] ?? q;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10_000);

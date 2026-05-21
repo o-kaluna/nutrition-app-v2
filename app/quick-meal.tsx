@@ -67,10 +67,8 @@ export default function QuickMealScreen() {
 
         // 1. USDA runtime — works without OpenAI, inherits Ukrainian translation
         const namePart = getNamePart(seg.raw);
-        if (__DEV__) console.log('[qm-fallback] unresolved:', JSON.stringify(seg.raw), '→ namePart:', JSON.stringify(namePart));
         if (namePart.length >= 2) {
           const usdaFood = await resolveUsdaFoodByName(namePart);
-          if (__DEV__) console.log('[qm-fallback] USDA result:', usdaFood ? usdaFood.displayName : 'null');
           if (usdaFood) return { ...seg, food: usdaFood };
         }
 
