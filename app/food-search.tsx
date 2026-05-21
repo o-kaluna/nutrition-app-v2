@@ -6,18 +6,25 @@ import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
 import { searchLocal } from '@/services/local-resolver';
-import { mockFoods } from '@/services/mock-data';
+import { mockFavorites, mockFoods, mockRecents } from '@/services/mock-data';
 import { useMealStore } from '@/stores/meal-store';
+
+// Empty-query default: favorites first, then non-duplicate recents.
+// Intentionally small — must not grow unbounded when external food arrays land.
+const DEFAULT_DISPLAY = (() => {
+  const favIds = new Set(mockFavorites.map((f) => f.id));
+  return [...mockFavorites, ...mockRecents.filter((f) => !favIds.has(f.id))];
+})();
 
 export default function FoodSearchScreen() {
   const router = useRouter();
   const { addToDraft, draft } = useMealStore();
   const [query, setQuery] = useState('');
 
-  const filtered =
-    query.trim().length > 0
-      ? searchLocal(query).map((r) => r.food)
-      : mockFoods;
+  const isDefaultState = query.trim().length === 0;
+  const filtered = isDefaultState
+    ? DEFAULT_DISPLAY
+    : searchLocal(query).map((r) => r.food);
 
   function handleAdd(foodId: string) {
     const food = mockFoods.find((f) => f.id === foodId)!;
@@ -43,7 +50,10 @@ export default function FoodSearchScreen() {
         </TouchableOpacity>
       )}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        {filtered.length === 0 && (
+        {isDefaultState && filtered.length > 0 && (
+          <Text style={styles.sectionLabel}>Favorites &amp; recent</Text>
+        )}
+        {!isDefaultState && filtered.length === 0 && (
           <Text style={styles.empty}>No foods found for &ldquo;{query}&rdquo;</Text>
         )}
         {filtered.map((food) => (
@@ -100,6 +110,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scroll: { paddingBottom: 40, gap: 10 },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: AppColors.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
   empty: {
     fontSize: 15,
     color: AppColors.muted,

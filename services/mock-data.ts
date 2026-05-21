@@ -23,6 +23,20 @@ const EXTRA_FOODS: FoodItem[] = [
   { id: '15', canonicalName: 'Whey protein',       displayName: 'Whey protein',       brand: 'Generic', caloriesPer100g: 400, proteinPer100g: 80,   fatPer100g: 7,    carbsPer100g: 8,    defaultServingLabel: 'scoop',   defaultServingGrams: 30,  sourceType: 'core', aliases: ['whey', 'whey protein', 'protein', 'протеин'] },
 ];
 
+// ─── Core-food dedup guard ────────────────────────────────────────────────────
+// Any external food array (USDA, OFF, custom) MUST be filtered against this set
+// before being spread into mockFoods.  This ensures no external item can shadow
+// a curated CORE_FOODS entry.  See docs/external-integration-contract.md §2.
+//
+// Usage (Stage 1 — USDA injection):
+//   const safeUsdaFoods = USDA_FOODS.filter(
+//     (f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()),
+//   );
+//   mockFoods = [...CORE_FOODS, ...safeUsdaFoods, ...EXTRA_FOODS].sort(...)
+export const CORE_FOOD_NAMES: ReadonlySet<string> = new Set(
+  CORE_FOODS.map((f) => f.canonicalName.toLowerCase()),
+);
+
 // Core foods (with embedded aliases) + extras, kept in stable id order.
 export const mockFoods: FoodItem[] = [
   ...CORE_FOODS,
