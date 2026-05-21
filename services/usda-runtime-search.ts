@@ -15,7 +15,7 @@ import type { FoodItem } from '@/stores/types';
 // If absent or if the server is unreachable, returns [] silently.
 
 const MAX_RUNTIME_RESULTS = 5;
-const MAX_RUNTIME_CANDIDATES = 12;
+const MAX_RUNTIME_CANDIDATES = 30;
 const DEBUG_USDA = __DEV__ && process.env.EXPO_PUBLIC_USDA_DEBUG === '1';
 
 // Narrow Ukrainian→English lookup for USDA FDC queries.
@@ -160,20 +160,60 @@ function ingredientBias(nameTokens: string[], queryTokens: string[]): number {
   return bonus - penalty;
 }
 
+function hasCompositeHints(nameTokens: string[], queryTokens: string[]): boolean {
+  return nameTokens.some((t) => COMPOSITE_HINTS.has(t) && !queryTokens.includes(t));
+}
+
+function isIngredientCandidate(nameTokens: string[], queryTokens: string[]): boolean {
+  if (hasCompositeHints(nameTokens, queryTokens)) return false;
+  if (nameTokens[0] === queryTokens[0]) return true;
+  if (nameTokens.length >= 2 && CATEGORY_PREFIXES.has(nameTokens[0]) && nameTokens[1] === queryTokens[0]) {
+    return true;
+  }
+  if (nameTokens.some((t) => INGREDIENT_HINTS.has(t))) return true;
+  return false;
+}
+
 function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem | null {
   if (results.length === 0) return null;
   const variants = buildQueryVariants(rawQuery);
   if (variants.length === 0) return null;
 
   const queryTokens = tokenize(normalizeQuery(rawQuery));
+  const ingredientQuery = isIngredientQuery(queryTokens);
+
+  const scored = results
+    .map((food) => {
+      const name = normalizeQuery(food.canonicalName);
+      const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
+      if (baseScore <= 0) return null;
+      const nameTokens = tokenize(name);
+      const score = baseScore + ingredientBias(nameTokens, queryTokens);
+      return { food, score, nameTokens };
+    })
+    .filter((item): item is { food: FoodItem; score: number; nameTokens: string[] } => item !== null);
+
+  const ingredientCandidates = ingredientQuery
+    ? scored.filter((item) => isIngredientCandidate(item.nameTokens, queryTokens))
+    : scored;
+
+  const pool = ingredientCandidates.length > 0 ? ingredientCandidates : scored;
+  if (DEBUG_USDA) {
+    console.log(
+      '[usda-runtime] candidates',
+      scored.length,
+      'ingredient',
+      ingredientCandidates.length,
+      'pool',
+      pool.length,
+    );
+  }
+
+  if (ingredientQuery && ingredientCandidates.length === 0) return null;
 
   let best: { food: FoodItem; score: number } | null = null;
-  for (const food of results) {
-    const name = normalizeQuery(food.canonicalName);
-    const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
-    if (baseScore <= 0) continue;
-    const score = baseScore + ingredientBias(tokenize(name), queryTokens);
-    if (!best || score > best.score) best = { food, score };
+  for (const item of pool) {
+    if (!best || item.score > best.score) best = { food: item.food, score: item.score };
   }
 
   if (DEBUG_USDA) {

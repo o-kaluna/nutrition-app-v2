@@ -9,7 +9,8 @@ import type { RequestHandler } from 'express';
 // nutrient-complete datasets.  Branded foods are excluded in this slice.
 
 const FDC_BASE = 'https://api.nal.usda.gov/fdc/v1';
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
+const MACRO_NUTRIENT_IDS = [1008, 1003, 1004, 1005];
 
 // ─── FDC API response shapes (subset of actual FDC JSON) ─────────────────────
 
@@ -64,6 +65,7 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
     url.searchParams.set('api_key', apiKey);
     url.searchParams.set('pageSize', String(PAGE_SIZE));
     url.searchParams.set('dataType', 'Foundation,SR Legacy');
+    MACRO_NUTRIENT_IDS.forEach((id) => url.searchParams.append('nutrients', String(id)));
 
     const fdcRes = await fetch(url.toString(), {
       signal: AbortSignal.timeout(6_000),
