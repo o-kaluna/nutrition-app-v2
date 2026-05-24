@@ -17,6 +17,7 @@ import type { ParsedSegment } from '@/services/parser';
 import { parseMealSegment } from '@/services/parser';
 import { resolveUsdaFoodByName } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
+import type { FoodItem } from '@/stores/types';
 
 // Strips quantity/unit tokens from a raw segment string to get the bare food name.
 // Used to build the USDA lookup query when local resolution fails.
@@ -97,6 +98,16 @@ export default function QuickMealScreen() {
     router.push({ pathname: '/food-search', params: { q: namePart || '' } });
   }
 
+  function handleSwapItem(idx: number) {
+    if (!parsed) return;
+    parsed
+      .filter((p, i) => i !== idx && p.food !== null)
+      .forEach((p) => addToDraft(p.food!, p.amount));
+    const seg = parsed[idx];
+    const searchQ = seg.food ? seg.food.displayName : getNamePart(seg.raw) || seg.raw.trim();
+    router.push({ pathname: '/food-search', params: { q: searchQ } });
+  }
+
   return (
     <ScreenShell title="Quick meal">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
@@ -132,28 +143,27 @@ export default function QuickMealScreen() {
         {parsed !== null && (
           <View style={styles.parsedCard}>
             <Text style={[Typography.labelLarge, { marginBottom: 4 }]}>Parsed items</Text>
-            {parsed.map((p, i) => (
-              <View key={i} style={styles.parsedRow}>
-                <Text style={styles.parsedDot}>{p.food ? '✅' : '❌'}</Text>
-                <View style={styles.parsedText}>
-                  <Text style={Typography.titleMedium}>
-                    {p.food ? p.food.displayName : p.raw}
-                  </Text>
-                  {p.food ? (
-                    <Text style={Typography.bodyMedium}>{p.amount} {p.unit}{p.cookState !== 'unspecified' ? ` · ${p.cookState}` : ''} · {Math.round(p.food.caloriesPer100g * p.amount / 100)} kcal</Text>
-                  ) : (
+            {parsed.map((p, i) =>
+              p.food !== null ? (
+                <ParsedItemRow
+                  key={i}
+                  food={p.food}
+                  amount={p.amount}
+                  unit={p.unit}
+                  cookState={p.cookState}
+                  onAmountChange={(n) =>
+                    setParsed((prev) => prev!.map((seg, j) => (j === i ? { ...seg, amount: n } : seg)))
+                  }
+                  onRemove={() => setParsed((prev) => prev!.filter((_, j) => j !== i))}
+                  onSwap={() => handleSwapItem(i)}
+                />
+              ) : (
+                <View key={i} style={styles.parsedRow}>
+                  <Text style={styles.parsedDot}>❌</Text>
+                  <View style={styles.parsedText}>
+                    <Text style={Typography.titleMedium}>{p.raw}</Text>
                     <Text style={[Typography.bodyMedium, { color: AppColors.danger }]}>Not recognised — skipped</Text>
-                  )}
-                </View>
-                {p.food ? (
-                  <TouchableOpacity
-                    style={styles.parsedRemoveBtn}
-                    onPress={() => setParsed((prev) => prev!.filter((_, j) => j !== i))}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.parsedRemoveBtnText}>✕</Text>
-                  </TouchableOpacity>
-                ) : (
+                  </View>
                   <TouchableOpacity
                     style={styles.parsedSearchBtn}
                     onPress={() => handleSearchForItem(getNamePart(p.raw) || p.raw.trim())}
@@ -161,9 +171,9 @@ export default function QuickMealScreen() {
                   >
                     <Text style={styles.parsedSearchBtnText}>Search</Text>
                   </TouchableOpacity>
-                )}
-              </View>
-            ))}
+                </View>
+              )
+            )}
           </View>
         )}
 
@@ -198,6 +208,67 @@ export default function QuickMealScreen() {
         )}
       </ScrollView>
     </ScreenShell>
+  );
+}
+
+interface ParsedItemRowProps {
+  food: FoodItem;
+  amount: number;
+  unit: string;
+  cookState: string;
+  onAmountChange: (n: number) => void;
+  onRemove: () => void;
+  onSwap: () => void;
+}
+
+function ParsedItemRow({ food, amount, unit, cookState, onAmountChange, onRemove, onSwap }: ParsedItemRowProps) {
+  const [rawGrams, setRawGrams] = useState(String(amount));
+
+  const liveAmount = parseInt(rawGrams, 10);
+  const previewAmount = !isNaN(liveAmount) && liveAmount > 0 ? liveAmount : amount;
+  const liveKcal = Math.round((food.caloriesPer100g * previewAmount) / 100);
+
+  function handleChangeText(v: string) {
+    setRawGrams(v);
+    const n = parseInt(v, 10);
+    if (!isNaN(n) && n > 0) onAmountChange(n);
+  }
+
+  function handleBlur() {
+    const n = parseInt(rawGrams, 10);
+    if (isNaN(n) || n <= 0) setRawGrams(String(amount));
+  }
+
+  return (
+    <View style={styles.parsedRow}>
+      <Text style={styles.parsedDot}>✅</Text>
+      <View style={styles.parsedText}>
+        <Text style={Typography.titleMedium} numberOfLines={1}>
+          {food.displayName}
+        </Text>
+        <View style={styles.parsedSubRow}>
+          <Text style={Typography.bodyMedium}>
+            {liveKcal} kcal{cookState !== 'unspecified' ? ` · ${cookState}` : ''}
+          </Text>
+          <TouchableOpacity onPress={onSwap} hitSlop={8}>
+            <Text style={styles.swapLink}>Swap</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <TextInput
+        style={styles.parsedGramsInput}
+        value={rawGrams}
+        onChangeText={handleChangeText}
+        onBlur={handleBlur}
+        onSubmitEditing={handleBlur}
+        keyboardType="number-pad"
+        selectTextOnFocus
+      />
+      <Text style={styles.parsedGramsUnit}>{unit}</Text>
+      <TouchableOpacity style={styles.parsedRemoveBtn} onPress={onRemove} hitSlop={8}>
+        <Text style={styles.parsedRemoveBtnText}>✕</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -249,14 +320,41 @@ const styles = StyleSheet.create({
   },
   parsedRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
+    alignItems: 'center',
+    gap: 8,
   },
   parsedDot: {
     fontSize: 16,
-    marginTop: 2,
   },
   parsedText: { flex: 1, gap: 2 },
+  parsedSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  swapLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.primary,
+  },
+  parsedGramsInput: {
+    width: 52,
+    backgroundColor: AppColors.canvas,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.ink,
+    textAlign: 'center',
+  },
+  parsedGramsUnit: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: AppColors.muted,
+  },
   buttonPrimary: {
     backgroundColor: AppColors.primary,
     borderRadius: Radius.md,
