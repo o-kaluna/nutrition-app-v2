@@ -16,9 +16,15 @@ Stack:
 
 After every completed coding task, do a Git checkpoint.
 
+Validation commands (always use npm run, never npx directly):
+- `npm run typecheck`  — runs tsc --noEmit via local binary (~1.5s)
+- `npm run lint`       — runs expo lint via local binary (~1.7s)
+- NEVER use `npx expo lint` — npx registry check adds ~30s network penalty
+
 Required workflow:
 1. Run validation:
-   npx tsc --noEmit
+   npm run typecheck
+   npm run lint
 
 2. Check:
    git status
