@@ -35,8 +35,8 @@ const DEFAULT_DISPLAY = (() => {
 
 export default function FoodSearchScreen() {
   const router = useRouter();
-  const { q } = useLocalSearchParams<{ q?: string }>();
-  const { addToDraft, draft } = useMealStore();
+  const { q, mode, swapIdx, swapGrams } = useLocalSearchParams<{ q?: string; mode?: string; swapIdx?: string; swapGrams?: string }>();
+  const { addToDraft, draft, setSwapResult } = useMealStore();
   const [query, setQuery] = useState(q ?? '');
   const [runtimeUsdaFoods, setRuntimeUsdaFoods] = useState<FoodItem[]>([]);
   const [isRuntimeSearching, setIsRuntimeSearching] = useState(false);
@@ -80,12 +80,22 @@ export default function FoodSearchScreen() {
       mockFoods.find((f) => f.id === foodId) ??
       runtimeUsdaFoods.find((f) => f.id === foodId);
     if (!food) return;
-    addToDraft(food);
-    router.push('/meal-review');
+    if (mode === 'swap') {
+      const parsedGrams = Number(swapGrams);
+      setSwapResult({
+        idx: Number(swapIdx ?? '0'),
+        food,
+        grams: parsedGrams > 0 ? parsedGrams : (food.defaultServingGrams ?? 100),
+      });
+      router.back();
+    } else {
+      addToDraft(food);
+      router.push('/meal-review');
+    }
   }
 
   return (
-    <ScreenShell title="Search foods">
+    <ScreenShell title={mode === 'swap' ? 'Swap food' : 'Search foods'}>
       <TextInput
         style={styles.searchBox}
         placeholder="Search chicken, rice, yogurt..."
@@ -95,7 +105,7 @@ export default function FoodSearchScreen() {
         autoCorrect={false}
         clearButtonMode="while-editing"
       />
-      {draft.length > 0 && (
+      {draft.length > 0 && mode !== 'swap' && (
         <TouchableOpacity style={styles.reviewBanner} onPress={() => router.push('/meal-review')}>
           <Text style={styles.reviewBannerText}>Review draft · {draft.length} item{draft.length !== 1 ? 's' : ''}</Text>
           <Text style={styles.reviewBannerArrow}>›</Text>

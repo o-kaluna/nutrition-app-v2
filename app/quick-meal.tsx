@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     ScrollView,
     StyleSheet,
@@ -33,17 +33,30 @@ function getNamePart(raw: string): string {
 
 export default function QuickMealScreen() {
   const router = useRouter();
-  const { addToDraft, clearDraft } = useMealStore();
+  const { addToDraft, clearDraft, swapResult, setSwapResult } = useMealStore();
+
+  // Apply a pending swap result that arrived from food-search and clear it.
+  // swapResult is set by food-search when mode=swap; setSwapResult is the stable
+  // React setState, safe to include in deps without causing infinite re-renders.
+  useEffect(() => {
+    if (!swapResult) return;
+    const { idx, food, grams } = swapResult;
+    setParsed((prev) =>
+      prev === null
+        ? prev
+        : prev.map((seg, i) => (i === idx ? { ...seg, food, amount: grams } : seg)),
+    );
+    setSwapResult(null);
+  }, [swapResult, setSwapResult]);
 
   // Draft ownership contract:
   // Quick Meal is the canonical owner of the draft for the duration of a Quick Meal
-  // session. Every path that commits parsed items to the draft (handleConfirm,
-  // handleSwapItem, handleSearchForItem) must call clearDraft() first.
-  // This intentionally discards any items that were appended via "Add more food" in
-  // Meal Review — those additions are subordinate and are invalidated the moment the
-  // user rebuilds or re-confirms from Quick Meal.
-  // "Add more food" (food-search → addToDraft) is append-only and does NOT clear;
-  // that is the only intentional append path.
+  // session. Only handleConfirm writes to the draft. Swaps are handled entirely via
+  // swapResult in the store and never touch the draft — the parsed state stays live
+  // until the user explicitly confirms. This intentionally discards any items appended
+  // via "Add more food" in Meal Review, which are subordinate and invalidated when the
+  // user rebuilds from Quick Meal. "Add more food" (food-search → addToDraft) is the
+  // only intentional append path and does NOT clear.
 
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
@@ -103,23 +116,22 @@ export default function QuickMealScreen() {
     router.push('/meal-review');
   }
 
-  function handleSearchForItem(namePart: string) {
-    clearDraft(); // owns draft: reset before committing all currently resolved items, then let food-search append the missing one.
-    if (parsed) {
-      parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
-    }
-    router.push({ pathname: '/food-search', params: { q: namePart || '' } });
+  // Opens food-search for an unrecognised parsed row (food === null).
+  // Returns to Quick Meal with the selected food replacing that row.
+  function handleSearchForItem(idx: number, namePart: string) {
+    if (!parsed) return;
+    const grams = parsed[idx].amount || 100;
+    router.push({ pathname: '/food-search', params: { mode: 'swap', swapIdx: String(idx), swapGrams: String(grams), q: namePart || '' } });
   }
 
+  // Opens food-search in swap mode for a recognised row.
+  // Does NOT touch the draft — swapResult carries the result back.
   function handleSwapItem(idx: number) {
     if (!parsed) return;
-    clearDraft(); // owns draft: reset, then seed with every resolved item except the one being swapped.
-    parsed           // food-search will append the replacement, completing the set.
-      .filter((p, i) => i !== idx && p.food !== null)
-      .forEach((p) => addToDraft(p.food!, p.amount));
     const seg = parsed[idx];
     const searchQ = seg.food ? seg.food.displayName : getNamePart(seg.raw) || seg.raw.trim();
-    router.push({ pathname: '/food-search', params: { q: searchQ } });
+    const grams = seg.amount;
+    router.push({ pathname: '/food-search', params: { mode: 'swap', swapIdx: String(idx), swapGrams: String(grams), q: searchQ } });
   }
 
   return (
@@ -180,7 +192,7 @@ export default function QuickMealScreen() {
                   </View>
                   <TouchableOpacity
                     style={styles.parsedSearchBtn}
-                    onPress={() => handleSearchForItem(getNamePart(p.raw) || p.raw.trim())}
+                    onPress={() => handleSearchForItem(i, getNamePart(p.raw) || p.raw.trim())}
                     activeOpacity={0.7}
                   >
                     <Text style={styles.parsedSearchBtnText}>Search</Text>

@@ -11,10 +11,18 @@ export interface DraftEntry {
   grams: number;
 }
 
+export interface SwapResult {
+  idx: number;
+  food: FoodItem;
+  grams: number;
+}
+
 interface MealStore {
   meals: LoggedMeal[];
   draft: DraftEntry[];
   totals: DailyTotals;
+  swapResult: SwapResult | null;
+  setSwapResult: React.Dispatch<React.SetStateAction<SwapResult | null>>;
   addToDraft: (food: FoodItem, grams?: number) => void;
   updateDraftGrams: (key: string, grams: number) => void;
   removeFromDraft: (key: string) => void;
@@ -27,6 +35,7 @@ const MealContext = createContext<MealStore | null>(null);
 export function MealStoreProvider({ children }: { children: React.ReactNode }) {
   const [meals, setMeals] = useState<LoggedMeal[]>(mockTodayMeals);
   const [draft, setDraft] = useState<DraftEntry[]>([]);
+  const [swapResult, setSwapResult] = useState<SwapResult | null>(null);
 
   const totals = useMemo<DailyTotals>(() => calculateDailyTotals(meals), [meals]);
 
@@ -74,7 +83,7 @@ export function MealStoreProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <MealContext.Provider
-      value={{ meals, draft, totals, addToDraft, updateDraftGrams, removeFromDraft, clearDraft, confirmMeal }}
+      value={{ meals, draft, totals, swapResult, setSwapResult, addToDraft, updateDraftGrams, removeFromDraft, clearDraft, confirmMeal }}
     >
       {children}
     </MealContext.Provider>
