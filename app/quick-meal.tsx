@@ -33,7 +33,7 @@ function getNamePart(raw: string): string {
 
 export default function QuickMealScreen() {
   const router = useRouter();
-  const { addToDraft } = useMealStore();
+  const { addToDraft, clearDraft } = useMealStore();
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -87,11 +87,13 @@ export default function QuickMealScreen() {
 
   function handleConfirm() {
     if (!parsed) return;
+    clearDraft();
     parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     router.push('/meal-review');
   }
 
   function handleSearchForItem(namePart: string) {
+    clearDraft();
     if (parsed) {
       parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     }
@@ -100,6 +102,7 @@ export default function QuickMealScreen() {
 
   function handleSwapItem(idx: number) {
     if (!parsed) return;
+    clearDraft();
     parsed
       .filter((p, i) => i !== idx && p.food !== null)
       .forEach((p) => addToDraft(p.food!, p.amount));
