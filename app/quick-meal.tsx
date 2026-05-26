@@ -34,6 +34,17 @@ function getNamePart(raw: string): string {
 export default function QuickMealScreen() {
   const router = useRouter();
   const { addToDraft, clearDraft } = useMealStore();
+
+  // Draft ownership contract:
+  // Quick Meal is the canonical owner of the draft for the duration of a Quick Meal
+  // session. Every path that commits parsed items to the draft (handleConfirm,
+  // handleSwapItem, handleSearchForItem) must call clearDraft() first.
+  // This intentionally discards any items that were appended via "Add more food" in
+  // Meal Review — those additions are subordinate and are invalidated the moment the
+  // user rebuilds or re-confirms from Quick Meal.
+  // "Add more food" (food-search → addToDraft) is append-only and does NOT clear;
+  // that is the only intentional append path.
+
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -87,13 +98,13 @@ export default function QuickMealScreen() {
 
   function handleConfirm() {
     if (!parsed) return;
-    clearDraft();
+    clearDraft(); // owns draft: discard all prior entries (including any review-added items) before rebuilding.
     parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     router.push('/meal-review');
   }
 
   function handleSearchForItem(namePart: string) {
-    clearDraft();
+    clearDraft(); // owns draft: reset before committing all currently resolved items, then let food-search append the missing one.
     if (parsed) {
       parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     }
@@ -102,8 +113,8 @@ export default function QuickMealScreen() {
 
   function handleSwapItem(idx: number) {
     if (!parsed) return;
-    clearDraft();
-    parsed
+    clearDraft(); // owns draft: reset, then seed with every resolved item except the one being swapped.
+    parsed           // food-search will append the replacement, completing the set.
       .filter((p, i) => i !== idx && p.food !== null)
       .forEach((p) => addToDraft(p.food!, p.amount));
     const seg = parsed[idx];
