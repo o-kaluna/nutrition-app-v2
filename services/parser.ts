@@ -290,9 +290,23 @@ export function parseMealSegment(raw: string): ParsedSegment {
     const numStr = bareMatch[1].replace(',', '.');
     const numVal = parseFloat(numStr);
     if (numVal > 0) {
-      const rawName = slWork.slice(0, bareMatch.index).trim();
+      let rawName = slWork.slice(0, bareMatch.index).trim();
+      let effectiveNumStr = numStr;
+
+      // ── Pass 2b: double-number guard ──────────────────────────────────────
+      // When rawName itself ends in a bare integer (e.g. "курка 500" from
+      // "курка 500 150"), two consecutive numbers were present.  The first
+      // number is the intended amount; the trailing one is noise.  Use the
+      // inner number as amount and strip it so the food name stays clean.
+      const innerMatch = rawName.match(/(\d+(?:[.,]\d+)?)\s*$/);
+      if (innerMatch && innerMatch.index !== undefined) {
+        effectiveNumStr = innerMatch[1].replace(',', '.');
+        rawName = rawName.slice(0, innerMatch.index).trim();
+      }
+
+      const effectiveNumVal = parseFloat(effectiveNumStr);
       const { state, cleaned } = extractCookState(rawName);
-      const isDecimal = numStr.includes('.');
+      const isDecimal = effectiveNumStr.includes('.');
       const isLiquid =
         LIQUID_TERMS.has(cleaned) ||
         [...LIQUID_TERMS].some((t) => cleaned.includes(t));
@@ -302,13 +316,13 @@ export function parseMealSegment(raw: string): ParsedSegment {
 
       if (isLiquid) {
         unit = 'ml';
-        amount = isDecimal ? Math.round(numVal * 1000) : Math.round(numVal);
+        amount = isDecimal ? Math.round(effectiveNumVal * 1000) : Math.round(effectiveNumVal);
       } else if (isDecimal) {
         unit = 'g';
-        amount = Math.round(numVal * 1000);
+        amount = Math.round(effectiveNumVal * 1000);
       } else {
         unit = 'g';
-        amount = Math.round(numVal);
+        amount = Math.round(effectiveNumVal);
       }
 
       return { raw, food: resolve(cleaned, state), amount, unit, cookState: state };
