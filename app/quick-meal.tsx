@@ -14,7 +14,7 @@ import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
 import { resolveViaAI } from '@/services/ai-resolver';
 import type { ParsedSegment } from '@/services/parser';
-import { parseMealSegment } from '@/services/parser';
+import { parseMealSegment, segmentRawInput } from '@/services/parser';
 import { resolveUsdaFoodByName } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
 import type { FoodItem } from '@/stores/types';
@@ -69,10 +69,7 @@ export default function QuickMealScreen() {
   ];
 
   async function handleParse() {
-    const lines = text
-      .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+/i)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const lines = segmentRawInput(text);
     if (lines.length === 0) return;
 
     const initial = lines.map(parseMealSegment);
@@ -140,7 +137,7 @@ export default function QuickMealScreen() {
         <View style={styles.card}>
           <Text style={Typography.titleLarge}>Describe the whole meal</Text>
           <Text style={Typography.bodyMedium}>
-            Separate items with commas or new lines.
+            Separate with commas, new lines, or just spaces: курка 200 рис 500
           </Text>
 
           <TextInput

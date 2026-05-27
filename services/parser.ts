@@ -321,6 +321,57 @@ export function parseMealSegment(raw: string): ParsedSegment {
   return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g', cookState: state };
 }
 
+// ─── Compact one-line segmentation ───────────────────────────────────────────
+// Splits a segment like "курка 200 рис 500 авокадо 100" into
+// ["курка 200", "рис 500", "авокадо 100"].
+//
+// Split rule: when a bare-integer token is immediately followed by a token that
+// begins with a Unicode letter, that gap is treated as a segment boundary.
+//
+// Guards:
+//   • If the segment has fewer than 3 tokens, it cannot encode two items → skip.
+//   • If the first token is itself a bare integer (e.g. "2 eggs"), the segment
+//     uses count-first format — do not split to avoid stripping the leading count.
+//   • Fat-percent tokens like "2.5%" and unit-suffixed tokens like "80g" are NOT
+//     bare integers (they contain non-digit chars) → never trigger a split.
+
+const BARE_INT_RE = /^\d+(?:[.,]\d+)?$/;
+const STARTS_LETTER_RE = /^[a-zA-Zа-яА-ЯёЁіІїЇєЄ]/;
+
+function splitCompactSequence(segment: string): string[] {
+  const tokens = segment.trim().split(/\s+/);
+  if (tokens.length < 3) return [segment];
+  if (BARE_INT_RE.test(tokens[0])) return [segment];
+
+  const items: string[] = [];
+  let current: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    current.push(tokens[i]);
+    const isBareNumber = BARE_INT_RE.test(tokens[i]);
+    const nextToken = tokens[i + 1];
+    const nextIsWord = nextToken !== undefined && STARTS_LETTER_RE.test(nextToken);
+    if (isBareNumber && nextIsWord) {
+      items.push(current.join(' '));
+      current = [];
+    }
+  }
+
+  if (current.length > 0) items.push(current.join(' '));
+  return items.length > 1 ? items : [segment];
+}
+
+// Splits raw Quick Meal input into individual food-item strings.
+// Step 1: explicit delimiters — comma, newline, Ukrainian/English conjunctions.
+// Step 2: compact-sequence detection per segment (handles "курка 200 рис 500").
+export function segmentRawInput(raw: string): string[] {
+  return raw
+    .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .flatMap(splitCompactSequence);
+}
+
 // ─── AI fallback integration point ───────────────────────────────────────────
 // Status: NOT WIRED. No AI/OpenAI SDK is present in this repo.
 //
