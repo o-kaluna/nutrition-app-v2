@@ -402,12 +402,30 @@ function splitCompactSequence(segment: string): string[] {
 // Splits raw Quick Meal input into individual food-item strings.
 // Step 1: explicit delimiters — comma, newline, Ukrainian/English conjunctions.
 // Step 2: compact-sequence detection per segment (handles "курка 200 рис 500").
+// Step 3: merge-pass — if segment N has no digits (pure food name) and segment
+//         N+1 is a bare number, rejoin them ("рис\n150" → "рис 150") so the
+//         explicit amount reaches Pass 2 instead of Pass 3 (defaultServingGrams).
 export function segmentRawInput(raw: string): string[] {
-  return raw
+  const segs = raw
     .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+/i)
     .map((s) => s.trim())
     .filter(Boolean)
     .flatMap(splitCompactSequence);
+
+  const out: string[] = [];
+  let i = 0;
+  while (i < segs.length) {
+    const cur = segs[i];
+    const nxt = segs[i + 1];
+    if (nxt !== undefined && BARE_INT_RE.test(nxt) && !/\d/.test(cur)) {
+      out.push(`${cur} ${nxt}`);
+      i += 2;
+    } else {
+      out.push(cur);
+      i++;
+    }
+  }
+  return out;
 }
 
 // ─── AI fallback integration point ───────────────────────────────────────────
