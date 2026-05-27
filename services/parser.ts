@@ -344,12 +344,12 @@ export function parseMealSegment(raw: string): ParsedSegment {
 //   1b. [token ending in '.'] followed by a letter-starting token → sentence
 //       boundary (handles "рис." in compact sequences like the case below).
 //   2.  [int] followed by another bare [int] → segment boundary at the first int;
-//       the second (consecutive) int is DISCARDED as stray noise.
+//       the second (consecutive) int is saved as pendingAmount for the next
+//       digit-free food segment.
 //       e.g. "курка 500 150 рис. авокадо 500":
-//         Rule 2 fires at "500 150"  → closes "курка 500", skips "150"
-//         Rule 1b fires at "рис."   → closes "рис.", continues with "авокадо 500"
-//         Final split: ["курка 500", "рис.", "авокадо 500"]
-//       "рис." falls through to Pass 3 and gets its default serving amount.
+//         Rule 2 fires at "500 150"  → closes "курка 500", saves pendingAmount="150"
+//         Rule 1b fires at "рис."   → appends pendingAmount → "рис. 150"
+//         Final split: ["курка 500", "рис. 150", "авокадо 500"]
 //
 // Guards:
 //   • If the segment has fewer than 3 tokens, it cannot encode two items → skip.
@@ -368,6 +368,7 @@ function splitCompactSequence(segment: string): string[] {
 
   const items: string[] = [];
   let current: string[] = [];
+  let pendingAmount: string | null = null;
 
   for (let i = 0; i < tokens.length; i++) {
     current.push(tokens[i]);
@@ -377,25 +378,32 @@ function splitCompactSequence(segment: string): string[] {
     const nextIsWord = nextToken !== undefined && STARTS_LETTER_RE.test(nextToken);
     const nextIsBareNumber = nextToken !== undefined && BARE_INT_RE.test(nextToken);
     if (isBareNumber && nextIsWord) {
-      // Rule 1: normal segment boundary (food 200 | food 500)
+      // Rule 1: normal segment boundary — segment has its own amount; any pending
+      // amount from a prior Rule 2 is discarded (the food claimed its own number).
       items.push(current.join(' '));
+      pendingAmount = null;
       current = [];
     } else if (isBareNumber && nextIsBareNumber) {
-      // Rule 2: consecutive ints — close current item, discard the stray number
+      // Rule 2: consecutive ints — close current item, save the stray int as
+      // pendingAmount so the next digit-free food segment can claim it.
       items.push(current.join(' '));
+      pendingAmount = nextToken;
       current = [];
-      i++; // skip (discard) the consecutive stray bare int
+      i++; // advance past the stray bare int
     } else if (isPeriodEnded && nextIsWord) {
-      // Rule 1b: period-terminated token (e.g. "рис.", "5г.") followed by a
-      // letter-starting token → sentence boundary, split same as Rule 1.
-      // A period-ending token is never a bare int (BARE_INT_RE requires trailing
-      // digits), so this branch never conflicts with Rules 1 or 2.
-      items.push(current.join(' '));
+      // Rule 1b: period-terminated token (e.g. "рис.") followed by a word → boundary.
+      // Attach pendingAmount (if any) so a stranded "150" reaches this food segment.
+      const seg = current.join(' ');
+      items.push(pendingAmount !== null && !/\d/.test(seg) ? `${seg} ${pendingAmount}` : seg);
+      pendingAmount = null;
       current = [];
     }
   }
 
-  if (current.length > 0) items.push(current.join(' '));
+  if (current.length > 0) {
+    const seg = current.join(' ');
+    items.push(pendingAmount !== null && !/\d/.test(seg) ? `${seg} ${pendingAmount}` : seg);
+  }
   return items.length > 1 ? items : [segment];
 }
 
