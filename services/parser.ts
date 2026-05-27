@@ -339,8 +339,17 @@ export function parseMealSegment(raw: string): ParsedSegment {
 // Splits a segment like "курка 200 рис 500 авокадо 100" into
 // ["курка 200", "рис 500", "авокадо 100"].
 //
-// Split rule: when a bare-integer token is immediately followed by a token that
-// begins with a Unicode letter, that gap is treated as a segment boundary.
+// Split rules (applied in order per token):
+//   1.  [int] followed by a letter-starting token → normal segment boundary.
+//   1b. [token ending in '.'] followed by a letter-starting token → sentence
+//       boundary (handles "рис." in compact sequences like the case below).
+//   2.  [int] followed by another bare [int] → segment boundary at the first int;
+//       the second (consecutive) int is DISCARDED as stray noise.
+//       e.g. "курка 500 150 рис. авокадо 500":
+//         Rule 2 fires at "500 150"  → closes "курка 500", skips "150"
+//         Rule 1b fires at "рис."   → closes "рис.", continues with "авокадо 500"
+//         Final split: ["курка 500", "рис.", "авокадо 500"]
+//       "рис." falls through to Pass 3 and gets its default serving amount.
 //
 // Guards:
 //   • If the segment has fewer than 3 tokens, it cannot encode two items → skip.
@@ -363,9 +372,24 @@ function splitCompactSequence(segment: string): string[] {
   for (let i = 0; i < tokens.length; i++) {
     current.push(tokens[i]);
     const isBareNumber = BARE_INT_RE.test(tokens[i]);
+    const isPeriodEnded = tokens[i].endsWith('.');
     const nextToken = tokens[i + 1];
     const nextIsWord = nextToken !== undefined && STARTS_LETTER_RE.test(nextToken);
+    const nextIsBareNumber = nextToken !== undefined && BARE_INT_RE.test(nextToken);
     if (isBareNumber && nextIsWord) {
+      // Rule 1: normal segment boundary (food 200 | food 500)
+      items.push(current.join(' '));
+      current = [];
+    } else if (isBareNumber && nextIsBareNumber) {
+      // Rule 2: consecutive ints — close current item, discard the stray number
+      items.push(current.join(' '));
+      current = [];
+      i++; // skip (discard) the consecutive stray bare int
+    } else if (isPeriodEnded && nextIsWord) {
+      // Rule 1b: period-terminated token (e.g. "рис.", "5г.") followed by a
+      // letter-starting token → sentence boundary, split same as Rule 1.
+      // A period-ending token is never a bare int (BARE_INT_RE requires trailing
+      // digits), so this branch never conflicts with Rules 1 or 2.
       items.push(current.join(' '));
       current = [];
     }
