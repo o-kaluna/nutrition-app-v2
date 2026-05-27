@@ -58,6 +58,18 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
   }
 
   const apiKey = process.env.USDA_API_KEY ?? 'DEMO_KEY';
+  console.log(`[usda-search] start q="${q}"`);
+
+  // Use explicit AbortController + setTimeout instead of AbortSignal.timeout().
+  // AbortSignal.timeout() does not reliably abort during DNS resolution in
+  // Node.js's undici-based fetch, causing requests to hang indefinitely when
+  // api.nal.usda.gov is unreachable.  A manual setTimeout fires unconditionally
+  // at the event-loop level and forces abort regardless of the fetch phase.
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    console.warn(`[usda-search] 5s timeout exceeded for q="${q}" — aborting FDC fetch`);
+    controller.abort();
+  }, 5_000);
 
   try {
     const url = new URL(`${FDC_BASE}/foods/search`);
@@ -67,9 +79,10 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
     url.searchParams.set('dataType', 'Foundation,SR Legacy');
     MACRO_NUTRIENT_IDS.forEach((id) => url.searchParams.append('nutrients', String(id)));
 
-    const fdcRes = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(6_000),
-    });
+    console.log(`[usda-search] fetching FDC url=${url.toString().slice(0, 80)}…`);
+    const fdcRes = await fetch(url.toString(), { signal: controller.signal });
+    clearTimeout(timeoutId);
+    console.log(`[usda-search] FDC responded status=${fdcRes.status} for q="${q}"`);
 
     if (!fdcRes.ok) {
       if (fdcRes.status === 429) {
@@ -107,9 +120,13 @@ export const usdaSearchHandler: RequestHandler = async (req, res): Promise<void>
         })),
     }));
 
+    console.log(`[usda-search] returning ${foods.length} results for q="${q}"`);
     res.json({ foods });
-  } catch {
-    // Network error, timeout, or unexpected error — never expose internals
+  } catch (err) {
+    clearTimeout(timeoutId);
+    const reason = err instanceof Error ? err.message : String(err);
+    console.error(`[usda-search] error for q="${q}": ${reason}`);
+    // Network error, timeout, abort — return empty gracefully, never hang
     res.json({ foods: [] });
   }
 };
