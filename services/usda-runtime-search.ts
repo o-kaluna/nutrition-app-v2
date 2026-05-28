@@ -192,7 +192,14 @@ function isIngredientQuery(queryTokens: string[]): boolean {
   return queryTokens.length <= 2;
 }
 
-function ingredientBias(nameTokens: string[], queryTokens: string[]): number {
+// allQueryTokens = union of tokens from the raw query AND all translated variants.
+// Passed to ingredientBias so that translated food tokens ("pepper","black" from
+// "чорний перець" → "black pepper") are never wrongly penalised as variant markers.
+function buildAllQueryTokens(queryTokens: string[], variants: string[]): string[] {
+  return Array.from(new Set([...queryTokens, ...variants.flatMap((v) => tokenize(v))]));
+}
+
+function ingredientBias(nameTokens: string[], queryTokens: string[], allQueryTokens: string[]): number {
   if (!isIngredientQuery(queryTokens)) return 0;
 
   let bonus = 0;
@@ -209,14 +216,17 @@ function ingredientBias(nameTokens: string[], queryTokens: string[]): number {
   }
   if (penalty > 0.45) penalty = 0.45;
 
-  // Penalize each non-trivial variant token that is absent from the query.
-  // "Cucumber, peeled, raw" vs query "cucumber": "peeled" → -0.15.
-  // "Cucumber, raw" vs query "cucumber": "raw" is in INGREDIENT_HINTS → skipped.
-  // This makes generic queries prefer plain/base foods over modified variants.
-  // Tokens ≤ 2 chars ("or", "as") and INGREDIENT_HINTS tokens are never penalized.
+  // Penalize non-trivial variant tokens that are not covered by any query/translation token.
+  // Coverage uses prefix matching so plurals are handled correctly:
+  //   "cucumbers" is covered by query token "cucumber" (cucumbers.startsWith(cucumber))
+  // allQueryTokens includes English translation tokens, so for Ukrainian "чорний перець":
+  //   allQueryTokens = ["чорний","перець","black","pepper"]
+  //   ⇒ "pepper" and "black" are covered → no penalty for "Spices, pepper, black"
   let variantPenalty = 0;
   for (const t of nameTokens) {
-    if (t.length > 2 && !queryTokens.includes(t) && !INGREDIENT_HINTS.has(t)) {
+    if (t.length <= 2 || INGREDIENT_HINTS.has(t)) continue;
+    const covered = allQueryTokens.some((qt) => qt === t || t.startsWith(qt) || qt.startsWith(t));
+    if (!covered) {
       variantPenalty += 0.15;
       if (variantPenalty >= 0.30) break;
     }
@@ -246,12 +256,13 @@ function rankByQuery(foods: FoodItem[], rawQuery: string): FoodItem[] {
   const variants = buildQueryVariants(rawQuery);
   if (variants.length === 0) return foods;
   const queryTokens = tokenize(normalizeQuery(rawQuery));
+  const allQueryTokens = buildAllQueryTokens(queryTokens, variants);
   return [...foods]
     .map((food) => {
       const name = normalizeQuery(food.canonicalName);
       const base = Math.max(...variants.map((v) => scoreCandidateName(name, v)));
       const nameTokens = tokenize(name);
-      return { food, score: base + ingredientBias(nameTokens, queryTokens) };
+      return { food, score: base + ingredientBias(nameTokens, queryTokens, allQueryTokens) };
     })
     .sort((a, b) => b.score - a.score)
     .map((item) => item.food);
@@ -263,6 +274,7 @@ function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem 
   if (variants.length === 0) return null;
 
   const queryTokens = tokenize(normalizeQuery(rawQuery));
+  const allQueryTokens = buildAllQueryTokens(queryTokens, variants);
   const ingredientQuery = isIngredientQuery(queryTokens);
 
   const scored = results
@@ -271,7 +283,7 @@ function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem 
       const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
       if (baseScore <= 0) return null;
       const nameTokens = tokenize(name);
-      const score = baseScore + ingredientBias(nameTokens, queryTokens);
+      const score = baseScore + ingredientBias(nameTokens, queryTokens, allQueryTokens);
       return { food, score, nameTokens };
     })
     .filter((item): item is { food: FoodItem; score: number; nameTokens: string[] } => item !== null);
