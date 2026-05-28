@@ -48,6 +48,54 @@ export interface USDAFoodItem {
   foodPortions?: USDAFoodPortion[];
 }
 
+// ─── USDA display name humanization ──────────────────────────────────────────
+// USDA canonical names (e.g. "Spices, cinnamon, ground") are too raw for UI.
+// humanizeUsdaDisplayName extracts a short readable label while canonicalName
+// stays unchanged for internal scoring / dedup.
+//
+// Rules:
+//  • Category-prefixed names ("Spices, …", "Nuts, …", etc.): use the second
+//    comma-part, prepending the third part if it is a color/flavor qualifier.
+//    "Spices, cinnamon, ground" → "Cinnamon"
+//    "Spices, pepper, black"   → "Black pepper"
+//  • All other names: use the first comma-part.
+//    "Cucumber, peeled, raw"   → "Cucumber"
+//    "Milk, whole, 3.25%"      → "Milk"
+
+const USDA_CATEGORY_PREFIXES = new Set([
+  'spices', 'spice', 'herbs', 'herb', 'nuts', 'seeds', 'beverages',
+]);
+
+const USDA_QUALIFIER_WORDS = new Set([
+  'black', 'white', 'red', 'green', 'yellow', 'orange', 'purple',
+  'hot', 'sweet', 'dark', 'light',
+]);
+
+function capitalizeFirst(s: string): string {
+  if (!s) return s;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export function humanizeUsdaDisplayName(description: string): string {
+  const parts = description.split(',').map((p) => p.trim()).filter((p) => p.length > 0);
+  if (parts.length === 0) return description;
+
+  const firstLower = parts[0].toLowerCase();
+
+  if (USDA_CATEGORY_PREFIXES.has(firstLower) && parts.length >= 2) {
+    const food = parts[1];
+    if (parts.length >= 3) {
+      const qualifierWord = parts[2].toLowerCase().split(/\s+/)[0];
+      if (USDA_QUALIFIER_WORDS.has(qualifierWord)) {
+        return capitalizeFirst(qualifierWord) + ' ' + food.toLowerCase();
+      }
+    }
+    return capitalizeFirst(food);
+  }
+
+  return capitalizeFirst(parts[0]);
+}
+
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
 function getNutrient(nutrients: USDAFoodNutrient[], id: number): number | undefined {
@@ -112,10 +160,12 @@ export function normalizeUsdaFood(item: USDAFoodItem): FoodItem | null {
 
   const brand = item.brandOwner?.trim() || undefined;
 
+  const rawDesc = item.description.trim();
+
   return {
     id: `usda_${item.fdcId}`,
-    canonicalName: item.description.trim(),
-    displayName:   item.description.trim(),
+    canonicalName: rawDesc,
+    displayName:   humanizeUsdaDisplayName(rawDesc),
     brand,
     sourceType: 'usda',
     sourceRef:  String(item.fdcId),

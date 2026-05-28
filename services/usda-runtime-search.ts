@@ -64,6 +64,42 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'квасоля':   'beans',
   'нут':       'chickpeas',
   'сочевиця':  'lentils',
+  // ─── Spice / pepper family (multi-word) ─────────────────────────────────────
+  'чорний перець':   'black pepper',
+  'білий перець':    'white pepper',
+  'червоний перець': 'red pepper',
+  'лавровий лист':   'bay leaf',
+  // ─── Spices (single-word) ────────────────────────────────────────────────────
+  'куркума':   'turmeric',
+  'паприка':   'paprika',
+  'орегано':   'oregano',
+  'базилік':   'basil',
+  'петрушка':  'parsley',
+  'кріп':      'dill',
+  'розмарин':  'rosemary',
+  // ─── Fruits ──────────────────────────────────────────────────────────────────
+  'лимон':     'lemon',
+  'апельсин':  'orange',
+  'яблуко':    'apple',
+  'яблука':    'apple',
+  'банан':     'banana',
+  'персик':    'peach',
+  'персики':   'peach',
+  'виноград':  'grapes',
+  'слива':     'plum',
+  'вишня':     'cherry',
+  'груша':     'pear',
+  // ─── Vegetables ──────────────────────────────────────────────────────────────
+  'капуста':   'cabbage',
+  'помідор':   'tomato',
+  'помідори':  'tomato',
+  'картопля':  'potato',
+  'баклажан':  'eggplant',
+  'кабачок':   'zucchini',
+  'броколі':   'broccoli',
+  'шпинат':    'spinach',
+  'гриби':     'mushroom',
+  'гриб':      'mushroom',
 };
 
 const BEST_MATCH_MIN_SCORE = 0.6;
