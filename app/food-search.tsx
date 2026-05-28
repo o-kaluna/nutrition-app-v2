@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
@@ -8,7 +8,7 @@ import { Radius, Typography } from '@/constants/theme';
 import { searchLocal } from '@/services/local-resolver';
 import { mockFavorites, mockFoods, mockRecents } from '@/services/mock-data';
 import { USDA_FOODS } from '@/services/usda-catalog';
-import { searchUsdaRuntime } from '@/services/usda-runtime-search';
+import { searchUsdaRuntimeSafe } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
 import type { FoodItem } from '@/stores/types';
 
@@ -39,8 +39,10 @@ export default function FoodSearchScreen() {
   const { addToDraft, draft, setSwapResult } = useMealStore();
   const [query, setQuery] = useState(q ?? '');
   const [runtimeUsdaFoods, setRuntimeUsdaFoods] = useState<FoodItem[]>([]);
-  const [isRuntimeSearching, setIsRuntimeSearching] = useState(false);
+  const [runtimeStatus, setRuntimeStatus] = useState<'idle' | 'searching' | 'ok' | 'timeout' | 'error'>('idle');
+  const [isColdStart, setIsColdStart] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const coldStartRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isDefaultState = query.trim().length === 0;
   const localResults = isDefaultState ? [] : searchLocal(query).map((r) => r.food);
@@ -50,28 +52,34 @@ export default function FoodSearchScreen() {
   const allStaticIds = new Set(filtered.map((f) => f.id));
   const runtimeUsdaFiltered = runtimeUsdaFoods.filter((f) => !allStaticIds.has(f.id));
 
+  function runRuntimeSearch(q: string) {
+    if (coldStartRef.current) clearTimeout(coldStartRef.current);
+    setIsColdStart(false);
+    setRuntimeStatus('searching');
+    coldStartRef.current = setTimeout(() => setIsColdStart(true), 5_500);
+    searchUsdaRuntimeSafe(q)
+      .then(({ foods, error }) => {
+        if (coldStartRef.current) clearTimeout(coldStartRef.current);
+        setIsColdStart(false);
+        setRuntimeUsdaFoods(foods);
+        setRuntimeStatus(error == null ? 'ok' : error === 'timeout' ? 'timeout' : 'error');
+      });
+  }
+
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (coldStartRef.current) clearTimeout(coldStartRef.current);
     const q = query.trim();
     if (q.length < 3) {
       setRuntimeUsdaFoods([]);
-      setIsRuntimeSearching(false);
+      setRuntimeStatus('idle');
+      setIsColdStart(false);
       return;
     }
-    setIsRuntimeSearching(true);
-    debounceRef.current = setTimeout(() => {
-      searchUsdaRuntime(q)
-        .then((results) => {
-          setRuntimeUsdaFoods(results);
-          setIsRuntimeSearching(false);
-        })
-        .catch(() => {
-          setRuntimeUsdaFoods([]);
-          setIsRuntimeSearching(false);
-        });
-    }, 400);
+    debounceRef.current = setTimeout(() => runRuntimeSearch(q), 400);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (coldStartRef.current) clearTimeout(coldStartRef.current);
     };
   }, [query]);
 
@@ -115,7 +123,7 @@ export default function FoodSearchScreen() {
         {isDefaultState && filtered.length > 0 && (
           <Text style={styles.sectionLabel}>Favorites &amp; recent</Text>
         )}
-        {!isDefaultState && filtered.length === 0 && runtimeUsdaFiltered.length === 0 && !isRuntimeSearching && (
+        {!isDefaultState && filtered.length === 0 && runtimeUsdaFiltered.length === 0 && runtimeStatus !== 'searching' && (
           <Text style={styles.empty}>No foods found for &ldquo;{query}&rdquo;</Text>
         )}
         {filtered.map((food) => (
@@ -134,6 +142,30 @@ export default function FoodSearchScreen() {
             <Text style={styles.serving}>{food.defaultServingGrams} g</Text>
           </TouchableOpacity>
         ))}
+        {!isDefaultState && runtimeStatus === 'searching' && (
+          <View style={styles.runtimeBanner}>
+            <ActivityIndicator size="small" color={AppColors.muted} />
+            <Text style={styles.runtimeBannerText}>
+              {isColdStart ? 'External search is waking up… almost there' : 'Searching more foods…'}
+            </Text>
+          </View>
+        )}
+        {!isDefaultState && (runtimeStatus === 'timeout' || runtimeStatus === 'error') && (
+          <View style={styles.runtimeErrorBanner}>
+            <Text style={styles.runtimeErrorText}>
+              {runtimeStatus === 'timeout'
+                ? 'External search is taking a while to wake up.'
+                : 'External search is temporarily unavailable.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.retryBtn}
+              onPress={() => runRuntimeSearch(query.trim())}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.retryBtnText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {!isDefaultState && runtimeUsdaFiltered.length > 0 && (
           <>
             <Text style={styles.sectionLabel}>More from USDA</Text>
@@ -206,6 +238,49 @@ const styles = StyleSheet.create({
     color: AppColors.muted,
     textAlign: 'center',
     marginTop: 32,
+  },
+  runtimeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: AppColors.surfaceMuted,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: AppColors.border,
+  },
+  runtimeBannerText: {
+    fontSize: 13,
+    color: AppColors.muted,
+    flex: 1,
+  },
+  runtimeErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#FEF9EC',
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: '#F5D97A',
+  },
+  runtimeErrorText: {
+    flex: 1,
+    fontSize: 13,
+    color: AppColors.ink,
+  },
+  retryBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: AppColors.primary,
+    borderRadius: Radius.sm,
+  },
+  retryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.white,
   },
   card: {
     backgroundColor: AppColors.surface,

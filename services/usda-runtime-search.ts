@@ -16,6 +16,22 @@ import type { FoodItem } from '@/stores/types';
 
 const MAX_RUNTIME_RESULTS = 5;
 const MAX_RUNTIME_CANDIDATES = 30;
+
+// ─── Error types exposed to callers ──────────────────────────────────────────
+// 'timeout'     — AbortError: request took longer than the threshold (Render cold start)
+// 'unavailable' — network failure or non-ok HTTP status
+export type UsdaRuntimeError = 'timeout' | 'unavailable';
+
+export interface UsdaRuntimeResult {
+  foods: FoodItem[];
+  error?: UsdaRuntimeError;
+}
+
+export interface UsdaResolveResult {
+  food: FoodItem | null;
+  error?: UsdaRuntimeError;
+}
+
 const DEBUG_USDA = __DEV__ && process.env.EXPO_PUBLIC_USDA_DEBUG === '1';
 
 // Narrow Ukrainian→English lookup for USDA FDC queries.
@@ -240,25 +256,42 @@ export async function resolveUsdaFoodByName(name: string): Promise<FoodItem | nu
   return pickBestUsdaCandidate(results, name);
 }
 
-export async function searchUsdaRuntime(
+/**
+ * Structured variant of resolveUsdaFoodByName.
+ * Returns { food, error? } so callers can distinguish genuine not-found from
+ * timeout / unavailable (Render cold start, network failure).
+ * Quick Meal uses this to show honest per-segment failure messaging.
+ */
+export async function resolveUsdaFoodByNameSafe(name: string): Promise<UsdaResolveResult> {
+  const result = await searchUsdaRuntimeSafe(name, { limit: MAX_RUNTIME_CANDIDATES });
+  if (result.error) return { food: null, error: result.error };
+  return { food: pickBestUsdaCandidate(result.foods, name) };
+}
+
+/**
+ * Structured variant of searchUsdaRuntime.
+ * Returns { foods, error? } — callers can detect timeout vs unavailable vs success.
+ * Used by food-search and quick-meal for richer UX messaging.
+ */
+export async function searchUsdaRuntimeSafe(
   query: string,
-  options: { limit?: number } = {},
-): Promise<FoodItem[]> {
+  options: { limit?: number; timeoutMs?: number } = {},
+): Promise<UsdaRuntimeResult> {
   const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
   if (!apiBase) {
     if (__DEV__) console.warn('[usda-runtime] EXPO_PUBLIC_API_BASE_URL not set — runtime USDA search disabled');
-    return [];
+    return { foods: [] };
   }
 
   const q = normalizeQuery(query);
-  if (q.length < 3) return [];
+  if (q.length < 3) return { foods: [] };
 
   const usdaQ = QUERY_TRANSLATIONS[q] ?? q;
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const limit = options.limit ?? MAX_RUNTIME_RESULTS;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10_000);
-
-  const limit = options.limit ?? MAX_RUNTIME_RESULTS;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const url = `${apiBase}/api/food/usda-search?q=${encodeURIComponent(usdaQ)}`;
@@ -275,7 +308,7 @@ export async function searchUsdaRuntime(
       } else if (__DEV__) {
         console.warn('[usda-runtime] server returned', res.status);
       }
-      return [];
+      return { foods: [], error: 'unavailable' };
     }
 
     const data = (await res.json()) as { foods?: USDAFoodItem[] };
@@ -292,11 +325,20 @@ export async function searchUsdaRuntime(
       .filter((f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()));
     if (DEBUG_USDA) console.log('[usda-runtime] filtered count', filtered.length);
 
-    return filtered.slice(0, limit);
+    return { foods: filtered.slice(0, limit) };
   } catch (err) {
-    if (__DEV__) console.warn('[usda-runtime] fetch error:', err);
-    return [];
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    if (__DEV__) console.warn('[usda-runtime] fetch error:', isAbort ? 'timeout' : err);
+    return { foods: [], error: isAbort ? 'timeout' : 'unavailable' };
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function searchUsdaRuntime(
+  query: string,
+  options: { limit?: number } = {},
+): Promise<FoodItem[]> {
+  const result = await searchUsdaRuntimeSafe(query, options);
+  return result.foods;
 }

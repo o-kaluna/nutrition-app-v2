@@ -15,7 +15,7 @@ import { Radius, Typography } from '@/constants/theme';
 import { resolveViaAI } from '@/services/ai-resolver';
 import type { ParsedSegment } from '@/services/parser';
 import { parseMealSegment, segmentRawInput } from '@/services/parser';
-import { resolveUsdaFoodByName } from '@/services/usda-runtime-search';
+import { resolveUsdaFoodByNameSafe } from '@/services/usda-runtime-search';
 import { useMealStore } from '@/stores/meal-store';
 import type { FoodItem } from '@/stores/types';
 
@@ -61,6 +61,7 @@ export default function QuickMealScreen() {
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
   const [resolving, setResolving] = useState(false);
+  const [segmentErrors, setSegmentErrors] = useState<Record<number, 'not_found' | 'lookup_failed'>>({});
 
   const HINTS = [
     '2 eggs, oatmeal 80g, banana',
@@ -76,39 +77,81 @@ export default function QuickMealScreen() {
 
     if (!initial.some((s) => s.food === null)) {
       setParsed(initial);
+      setSegmentErrors({});
       return;
     }
 
     setResolving(true);
+    setSegmentErrors({});
 
     // Map every segment; unresolved ones go through USDA then AI fallback.
     // Returns a new array — no in-place mutation.
+    const errors: Record<number, 'not_found' | 'lookup_failed'> = {};
     const resolved = await Promise.all(
-      initial.map(async (seg) => {
+      initial.map(async (seg, idx) => {
         if (seg.food !== null) return seg;
 
         // 1. USDA runtime — works without OpenAI, inherits Ukrainian translation
         const namePart = getNamePart(seg.raw);
         if (namePart.length >= 2) {
-          const usdaFood = await resolveUsdaFoodByName(namePart);
+          const { food: usdaFood, error: usdaError } = await resolveUsdaFoodByNameSafe(namePart);
           if (usdaFood) return { ...seg, food: usdaFood };
+          if (usdaError) {
+            errors[idx] = 'lookup_failed';
+            return seg;
+          }
         }
 
         // 2. AI alias-learning fallback (requires OpenAI key on server)
         const aiResolved = await resolveViaAI(seg.raw);
         if (aiResolved) return parseMealSegment(seg.raw);
 
+        errors[idx] = 'not_found';
         return seg;
       }),
     );
 
     setResolving(false);
+    setSegmentErrors(errors);
     setParsed(resolved);
+  }
+
+  async function handleRetryLookupFailed() {
+    if (!parsed) return;
+    const failedIdxs = Object.entries(segmentErrors)
+      .filter(([, v]) => v === 'lookup_failed')
+      .map(([k]) => Number(k));
+    if (failedIdxs.length === 0) return;
+
+    setResolving(true);
+    const newErrors = { ...segmentErrors };
+    const newParsed = [...parsed];
+
+    await Promise.all(
+      failedIdxs.map(async (idx) => {
+        const seg = parsed[idx];
+        const namePart = getNamePart(seg.raw);
+        if (namePart.length < 2) return;
+        const { food: usdaFood, error: usdaError } = await resolveUsdaFoodByNameSafe(namePart);
+        if (usdaFood) {
+          newParsed[idx] = { ...seg, food: usdaFood };
+          delete newErrors[idx];
+        } else if (usdaError) {
+          newErrors[idx] = 'lookup_failed';
+        } else {
+          newErrors[idx] = 'not_found';
+        }
+      }),
+    );
+
+    setResolving(false);
+    setParsed(newParsed);
+    setSegmentErrors(newErrors);
   }
 
   function handleConfirm() {
     if (!parsed) return;
-    clearDraft(); // owns draft: discard all prior entries (including any review-added items) before rebuilding.
+    clearDraft();
     parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
     router.push('/meal-review');
   }
@@ -145,7 +188,7 @@ export default function QuickMealScreen() {
             placeholder="rice 150g, chicken 200g, salad 120g"
             placeholderTextColor={AppColors.muted}
             value={text}
-            onChangeText={(t) => { setText(t); setParsed(null); }}
+            onChangeText={(t) => { setText(t); setParsed(null); setSegmentErrors({}); }}
             multiline
             textAlignVertical="top"
           />
@@ -155,7 +198,7 @@ export default function QuickMealScreen() {
               <TouchableOpacity
                 key={h}
                 style={styles.chip}
-                onPress={() => { setText(h); setParsed(null); }}
+                onPress={() => { setText(h); setParsed(null); setSegmentErrors({}); }}
               >
                 <Text style={styles.chipText}>{h}</Text>
               </TouchableOpacity>
@@ -182,10 +225,14 @@ export default function QuickMealScreen() {
                 />
               ) : (
                 <View key={i} style={styles.parsedRow}>
-                  <Text style={styles.parsedDot}>❌</Text>
+                  <Text style={styles.parsedDot}>{segmentErrors[i] === 'lookup_failed' ? '⏳' : '❌'}</Text>
                   <View style={styles.parsedText}>
                     <Text style={Typography.titleMedium}>{p.raw}</Text>
-                    <Text style={[Typography.bodyMedium, { color: AppColors.danger }]}>Not recognised — skipped</Text>
+                    <Text style={[Typography.bodyMedium, { color: segmentErrors[i] === 'lookup_failed' ? AppColors.fat : AppColors.danger }]}>
+                      {segmentErrors[i] === 'lookup_failed'
+                        ? 'Lookup unavailable — external search may be starting up'
+                        : 'Not recognised — skipped'}
+                    </Text>
                   </View>
                   <TouchableOpacity
                     style={styles.parsedSearchBtn}
@@ -200,6 +247,20 @@ export default function QuickMealScreen() {
           </View>
         )}
 
+        {Object.values(segmentErrors).some((e) => e === 'lookup_failed') && !resolving && (
+          <View style={styles.lookupFailBanner}>
+            <Text style={styles.lookupFailText}>
+              External lookup may still be starting up. Try again in a moment.
+            </Text>
+            <TouchableOpacity
+              style={styles.buttonOutline}
+              onPress={handleRetryLookupFailed}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.buttonOutlineText}>Retry failed items</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {parsed === null ? (
           <TouchableOpacity
             style={[styles.buttonPrimary, (text.trim().length === 0 || resolving) && styles.buttonDisabled]}
@@ -211,12 +272,12 @@ export default function QuickMealScreen() {
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[styles.buttonPrimary, !parsed.some((p) => p.food) && styles.buttonDisabled]}
+            style={[styles.buttonPrimary, (!parsed.some((p) => p.food) || resolving) && styles.buttonDisabled]}
             onPress={handleConfirm}
-            disabled={!parsed.some((p) => p.food)}
+            disabled={!parsed.some((p) => p.food) || resolving}
             activeOpacity={0.8}
           >
-            <Text style={styles.buttonPrimaryText}>Add to draft → Review</Text>
+            <Text style={styles.buttonPrimaryText}>{resolving ? 'Resolving…' : 'Add to draft → Review'}</Text>
           </TouchableOpacity>
         )}
 
@@ -428,5 +489,18 @@ const styles = StyleSheet.create({
     color: AppColors.white,
     fontSize: 12,
     fontWeight: '700',
+  },
+  lookupFailBanner: {
+    backgroundColor: '#FEF9EC',
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#F5D97A',
+    padding: 14,
+    gap: 10,
+  },
+  lookupFailText: {
+    fontSize: 13,
+    color: AppColors.ink,
+    lineHeight: 18,
   },
 });
