@@ -401,6 +401,28 @@ export const CORE_FOODS: FoodItem[] = [
       fiber_g: 1.2,
     },
   },
+  // ── id 24 ─────────────────────────────────────────────────────────────────
+  {
+    id: '24',
+    canonicalName: 'Cucumber, raw',
+    displayName: 'Cucumber',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 15,
+    proteinPer100g: 0.7,
+    fatPer100g: 0.1,
+    carbsPer100g: 3.6,
+    defaultServingLabel: 'piece',
+    defaultServingGrams: 200,
+    aliases: ['cucumber', 'cucumbers', 'огірок', 'огірки', 'огірків', 'огірка', 'огірку'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 2.8,
+      folate_mcg: 7,
+      calcium_mg: 16,
+      potassium_mg: 147,
+      fiber_g: 0.5,
+    },
+  },
   // ── id 23 ─────────────────────────────────────────────────────────────────
   {
     id: '23',
