@@ -22,6 +22,7 @@ function searchUsdaFoods(query: string) {
   return USDA_FOODS.filter(
     (f) =>
       f.canonicalName.toLowerCase().includes(q) ||
+      f.displayName.toLowerCase().includes(q) ||
       (f.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
   );
 }
@@ -136,7 +137,7 @@ export default function FoodSearchScreen() {
             <View style={styles.cardText}>
               <Text style={Typography.titleMedium}>{food.displayName}</Text>
               <Text style={Typography.bodyMedium}>
-                {food.brand} · {food.caloriesPer100g} kcal/100g
+                {food.brand ? `${food.brand} · ` : ''}{food.caloriesPer100g} kcal/100g
               </Text>
             </View>
             <Text style={styles.serving}>{food.defaultServingGrams} g</Text>
@@ -179,7 +180,7 @@ export default function FoodSearchScreen() {
                 <View style={styles.cardText}>
                   <Text style={Typography.titleMedium}>{food.displayName}</Text>
                   <Text style={Typography.bodyMedium}>
-                    {food.brand} · {food.caloriesPer100g} kcal/100g
+                    {food.brand ? `${food.brand} · ` : ''}{food.caloriesPer100g} kcal/100g
                   </Text>
                 </View>
                 <Text style={styles.serving}>{food.defaultServingGrams} g</Text>

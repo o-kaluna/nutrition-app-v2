@@ -44,6 +44,6 @@ app.get('/health', (_req, res) => {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
-  console.log(`Food resolver API listening on :${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Food resolver API listening on 0.0.0.0:${PORT}`);
 });

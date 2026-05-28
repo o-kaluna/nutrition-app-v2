@@ -1,4 +1,5 @@
 import { CORE_FOOD_NAMES } from '@/services/mock-data';
+import { applyUsdaDisplayMetadata } from '@/services/usda-display-names';
 import type { USDAFoodItem } from '@/services/usda-importer';
 import { normalizeUsdaFood } from '@/services/usda-importer';
 import type { FoodItem } from '@/stores/types';
@@ -399,7 +400,8 @@ export async function searchUsdaRuntimeSafe(
 
     const normalized = rawFoods
       .map(normalizeUsdaFood)
-      .filter((f): f is FoodItem => f !== null);
+      .filter((f): f is FoodItem => f !== null)
+      .map(applyUsdaDisplayMetadata);
     if (DEBUG_USDA) console.log('[usda-runtime] normalized count', normalized.length);
 
     const filtered = normalized

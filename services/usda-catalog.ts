@@ -1,3 +1,4 @@
+import { applyUsdaDisplayMetadata } from '@/services/usda-display-names';
 import type { USDAFoodItem } from '@/services/usda-importer';
 import { normalizeUsdaFood } from '@/services/usda-importer';
 import type { FoodItem } from '@/stores/types';
@@ -103,4 +104,4 @@ const USDA_ALIASES: Record<number, string[]> = {
 export const USDA_FOODS: FoodItem[] = RAW_USDA_SAMPLE
   .map(normalizeUsdaFood)
   .filter((f): f is FoodItem => f !== null)
-  .map((f) => ({ ...f, aliases: USDA_ALIASES[Number(f.sourceRef)] ?? [] }));
+  .map((f) => applyUsdaDisplayMetadata({ ...f, aliases: USDA_ALIASES[Number(f.sourceRef)] ?? [] }));
