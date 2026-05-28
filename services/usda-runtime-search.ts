@@ -235,18 +235,22 @@ function ingredientBias(nameTokens: string[], queryTokens: string[], allQueryTok
   return bonus - penalty - variantPenalty;
 }
 
-function hasCompositeHints(nameTokens: string[], queryTokens: string[]): boolean {
-  return nameTokens.some((t) => COMPOSITE_HINTS.has(t) && !queryTokens.includes(t));
-}
-
-function isIngredientCandidate(nameTokens: string[], queryTokens: string[]): boolean {
-  if (hasCompositeHints(nameTokens, queryTokens)) return false;
-  if (nameTokens[0] === queryTokens[0]) return true;
-  if (nameTokens.length >= 2 && CATEGORY_PREFIXES.has(nameTokens[0]) && nameTokens[1] === queryTokens[0]) {
-    return true;
+// Returns true when every non-trivial name token is covered by the query (and its translations).
+// "non-trivial" = length > 2, not a generic INGREDIENT_HINTS qualifier, not a CATEGORY_PREFIXES prefix.
+// A food is a "base food" for a query when it has no uncovered modifier tokens.
+// Example: "Spices, pepper, black" is a base food for "black pepper"
+//          but NOT for plain "pepper" ("black" is uncovered).
+function isBaseCandidate(nameTokens: string[], allQueryTokens: string[]): boolean {
+  for (const t of nameTokens) {
+    if (t.length <= 2) continue;
+    if (INGREDIENT_HINTS.has(t)) continue;
+    if (CATEGORY_PREFIXES.has(t)) continue;
+    const covered = allQueryTokens.some(
+      (qt) => qt === t || t.startsWith(qt) || qt.startsWith(t),
+    );
+    if (!covered) return false;
   }
-  if (nameTokens.some((t) => INGREDIENT_HINTS.has(t))) return true;
-  return false;
+  return true;
 }
 
 // Rank a results array so that the best match for rawQuery comes first.
@@ -288,23 +292,22 @@ function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem 
     })
     .filter((item): item is { food: FoodItem; score: number; nameTokens: string[] } => item !== null);
 
-  const ingredientCandidates = ingredientQuery
-    ? scored.filter((item) => isIngredientCandidate(item.nameTokens, queryTokens))
+  // For ingredient queries: only accept base candidates (all name tokens covered by query).
+  // If none qualify, return null — refuse to silently select a variant for a generic query.
+  const pool = ingredientQuery
+    ? scored.filter((item) => isBaseCandidate(item.nameTokens, allQueryTokens))
     : scored;
 
-  const pool = ingredientCandidates.length > 0 ? ingredientCandidates : scored;
   if (DEBUG_USDA) {
     console.log(
       '[usda-runtime] candidates',
       scored.length,
-      'ingredient',
-      ingredientCandidates.length,
-      'pool',
+      'base',
       pool.length,
     );
   }
 
-  if (ingredientQuery && ingredientCandidates.length === 0) return null;
+  if (ingredientQuery && pool.length === 0) return null;
 
   let best: { food: FoodItem; score: number } | null = null;
   for (const item of pool) {

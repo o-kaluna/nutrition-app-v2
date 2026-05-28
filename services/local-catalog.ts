@@ -423,6 +423,29 @@ export const CORE_FOODS: FoodItem[] = [
       fiber_g: 0.5,
     },
   },
+  // ── id 25 ─────────────────────────────────────────────────────────────────
+  {
+    id: '25',
+    canonicalName: 'Bell pepper, raw',
+    displayName: 'Bell pepper',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 26,
+    proteinPer100g: 1.0,
+    fatPer100g: 0.3,
+    carbsPer100g: 6.0,
+    defaultServingLabel: 'piece',
+    defaultServingGrams: 150,
+    aliases: ['pepper', 'peppers', 'bell pepper', 'перець', 'перці', 'перцю', 'перця', 'перцем'],
+    micronutrientsPer100g: {
+      vitaminC_mg: 127.7,
+      vitaminA_mcg: 157,
+      folate_mcg: 46,
+      iron_mg: 0.43,
+      potassium_mg: 211,
+      fiber_g: 2.1,
+    },
+  },
   // ── id 23 ─────────────────────────────────────────────────────────────────
   {
     id: '23',
