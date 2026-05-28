@@ -37,6 +37,12 @@ const USDA_DISPLAY_OVERRIDES: Record<string, string> = {
   'spices, mustard seed, yellow':     'Mustard seed',
   'spices, nutmeg, ground':           'Nutmeg',
   'spices, cloves, ground':           'Cloves',
+  'fish, tuna, light, canned in water, drained solids': 'Tuna, canned in water',
+  'cheese, feta':                     'Feta cheese',
+  'seeds, chia seeds, dried':         'Chia seeds',
+  'hummus, commercial':               'Hummus',
+  'chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt': 'Chickpeas, cooked',
+  'lentils, mature seeds, cooked, boiled, without salt': 'Lentils, cooked',
 };
 
 // Multilingual search aliases attached to runtime USDA food objects.
@@ -64,6 +70,12 @@ const USDA_MULTILINGUAL_ALIASES: Record<string, string[]> = {
   'spices, nutmeg, ground':           ['nutmeg', 'мускатний горіх'],
   'spices, cloves, ground':           ['cloves', 'гвоздика'],
   'spices, cardamom':                 ['cardamom', 'кардамон'],
+  'fish, tuna, light, canned in water, drained solids': ['tuna', 'canned tuna', 'тунець', 'тунець консервований'],
+  'cheese, feta':                     ['feta', 'feta cheese', 'фета', 'сир фета'],
+  'seeds, chia seeds, dried':         ['chia', 'chia seeds', 'чіа', 'насіння чіа'],
+  'hummus, commercial':               ['hummus', 'хумус'],
+  'chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt': ['chickpeas', 'chickpea', 'garbanzo', 'нут', 'варений нут'],
+  'lentils, mature seeds, cooked, boiled, without salt': ['lentils', 'lentil', 'сочевиця', 'варена сочевиця'],
 };
 
 /**
