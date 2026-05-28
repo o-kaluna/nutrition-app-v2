@@ -50,17 +50,19 @@ export interface USDAFoodItem {
 
 // ─── USDA display name humanization ──────────────────────────────────────────
 // USDA canonical names (e.g. "Spices, cinnamon, ground") are too raw for UI.
-// humanizeUsdaDisplayName extracts a short readable label while canonicalName
-// stays unchanged for internal scoring / dedup.
+// humanizeUsdaDisplayName extracts a readable variant-aware label while
+// canonicalName stays unchanged for internal scoring / dedup.
 //
 // Rules:
 //  • Category-prefixed names ("Spices, …", "Nuts, …", etc.): use the second
 //    comma-part, prepending the third part if it is a color/flavor qualifier.
 //    "Spices, cinnamon, ground" → "Cinnamon"
 //    "Spices, pepper, black"   → "Black pepper"
-//  • All other names: use the first comma-part.
-//    "Cucumber, peeled, raw"   → "Cucumber"
-//    "Milk, whole, 3.25%"      → "Milk"
+//  • All other names: base (first part) + first meaningful qualifier.
+//    "Cucumber, raw"           → "Cucumber"         (raw is trivial)
+//    "Cucumber, peeled, raw"   → "Cucumber, peeled"  (peeled is meaningful)
+//    "Cucumber, with peel, raw" → "Cucumber, with peel"
+//    "Milk, whole, 3.25%"      → "Milk, whole"
 
 const USDA_CATEGORY_PREFIXES = new Set([
   'spices', 'spice', 'herbs', 'herb', 'nuts', 'seeds', 'beverages',
@@ -69,6 +71,16 @@ const USDA_CATEGORY_PREFIXES = new Set([
 const USDA_QUALIFIER_WORDS = new Set([
   'black', 'white', 'red', 'green', 'yellow', 'orange', 'purple',
   'hot', 'sweet', 'dark', 'light',
+]);
+
+// Qualifier parts that describe a food's natural/default state.
+// When one of these is the ONLY extra descriptor after the base name it is
+// dropped; otherwise the first NON-trivial part is kept so variants remain
+// visibly distinct in search results.
+const USDA_TRIVIAL_PARTS = new Set([
+  'raw', 'fresh', 'uncooked', 'cooked', 'unprepared', 'prepared',
+  'enriched', 'unenriched', 'regular', 'plain', 'fortified',
+  'pasteurized', 'homogenized', 'commercial',
 ]);
 
 function capitalizeFirst(s: string): string {
@@ -93,7 +105,15 @@ export function humanizeUsdaDisplayName(description: string): string {
     return capitalizeFirst(food);
   }
 
-  return capitalizeFirst(parts[0]);
+  // ── Standard names: base + first meaningful qualifier ─────────────────────
+  // Parts in USDA_TRIVIAL_PARTS describe the default/assumed state and add no
+  // user value when they are the only extra descriptor.  The first part that
+  // is NOT trivial is appended so variants remain distinguishable in results.
+  const base = capitalizeFirst(parts[0]);
+  const meaningfulQualifier = parts
+    .slice(1)
+    .find((p) => !USDA_TRIVIAL_PARTS.has(p.toLowerCase()));
+  return meaningfulQualifier ? `${base}, ${meaningfulQualifier}` : base;
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
