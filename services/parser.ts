@@ -262,9 +262,14 @@ export function parseMealSegment(raw: string): ParsedSegment {
     : sl;
 
   // Helper: shared local resolver is the primary deterministic path.
-  // Internal matcher stays only as a stem/heuristic fallback for edge word forms.
+  // resolveFood (word-level heuristic) is skipped for multi-word names: it splits the
+  // phrase into individual word candidates and can match generic local anchors via a
+  // single matching word token (e.g. "перець" from "чорний перець" → Bell pepper alias).
+  // Multi-word names that miss local exact resolution fall through to USDA lookup.
   const resolve = (name: string, state: CookState): FoodItem | null => {
-    const base = resolveLocal(name, { cookState: state })?.food ?? resolveFood(name, state) ?? null;
+    const base =
+      resolveLocal(name, { cookState: state })?.food ??
+      (name.includes(' ') ? null : resolveFood(name, state));
     return fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
   };
 

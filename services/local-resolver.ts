@@ -1,5 +1,5 @@
-import type { FoodItem, ResolvedFood } from '@/stores/types';
 import { mockFoods } from '@/services/mock-data';
+import type { FoodItem, ResolvedFood } from '@/stores/types';
 
 export type ResolveCookState = 'raw' | 'cooked' | 'unspecified';
 
@@ -55,6 +55,13 @@ function bestMatch(food: FoodItem, q: string, cookState: ResolveCookState): Matc
   if (aliases.includes(q)) {
     return { type: 'alias', confidence: 0.85 + cookStateBonus(food, cookState), badge: 'Alias' };
   }
+
+  // For multi-word queries, only exact matches (checks 1–2) are trusted.
+  // Checks 3–7 use prefix/substring/token overlap and can allow a generic local anchor
+  // (e.g. alias "перець") to capture an explicit variant query ("чорний перець" → Bell
+  // pepper, or "cucumber peeled" → Cucumber via q.startsWith(alias)). Explicit variant
+  // intent must fall through to USDA, not be captured by a generic anchor.
+  if (q.includes(' ')) return null;
 
   // 3. Alias prefix match (alias starts with query, or query starts with alias)
   if (aliases.some((a) => a.startsWith(q) || q.startsWith(a))) {
