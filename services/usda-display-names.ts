@@ -14,7 +14,12 @@ import type { FoodItem } from '@/stores/types';
 const USDA_DISPLAY_OVERRIDES: Record<string, string> = {
   // "Cucumber, with peel, raw" humanizes to "Cucumber, with peel" — override to "Cucumber"
   'cucumber, with peel, raw':         'Cucumber',
+  'cucumber, raw, with peel':         'Cucumber',
+  'cucumbers, raw, with peel':        'Cucumber',
+  'cucumbers, with peel, raw':        'Cucumber',
   // "Cucumber, peeled, raw" humanizes correctly to "Cucumber, peeled" — keep as-is but listed for clarity
+  'cucumber, peeled, raw':            'Cucumber, peeled',
+  'cucumbers, peeled, raw':           'Cucumber, peeled',
   // These are the common SR Legacy canonical names; included defensively:
   'spices, pepper, black':            'Black pepper',
   'spices, pepper, white':            'White pepper',
@@ -49,12 +54,16 @@ const USDA_DISPLAY_OVERRIDES: Record<string, string> = {
 // Keys are lowercase USDA canonical names.
 // Includes Ukrainian common names + English variants + common misspellings.
 const USDA_MULTILINGUAL_ALIASES: Record<string, string[]> = {
-  'cucumber, with peel, raw':         ['cucumber', 'огірок', 'огірки', 'огірочок'],
-  'cucumber, peeled, raw':            ['cucumber peeled', 'peeled cucumber', 'огірок очищений'],
-  'spices, pepper, black':            ['black pepper', 'чорний перець', 'перець чорний', 'pepper black'],
+  'cucumber, with peel, raw':         ['cucumber', 'fresh cucumber', 'raw cucumber', 'cucumber with peel', 'огірок', 'огірки', 'огірка', 'огірку', 'свіжий огірок', 'свіжі огірки'],
+  'cucumber, raw, with peel':         ['cucumber', 'fresh cucumber', 'raw cucumber', 'cucumber with peel', 'огірок', 'огірки', 'огірка', 'огірку', 'свіжий огірок', 'свіжі огірки'],
+  'cucumbers, raw, with peel':        ['cucumber', 'cucumbers', 'fresh cucumber', 'raw cucumber', 'cucumber with peel', 'огірок', 'огірки', 'огірка', 'огірку', 'свіжий огірок', 'свіжі огірки'],
+  'cucumbers, with peel, raw':        ['cucumber', 'cucumbers', 'fresh cucumber', 'raw cucumber', 'cucumber with peel', 'огірок', 'огірки', 'огірка', 'огірку', 'свіжий огірок', 'свіжі огірки'],
+  'cucumber, peeled, raw':            ['cucumber peeled', 'peeled cucumber', 'cucumber without peel', 'огірок очищений', 'очищений огірок', 'огірок без шкірки'],
+  'cucumbers, peeled, raw':           ['cucumber peeled', 'peeled cucumber', 'cucumber without peel', 'огірок очищений', 'очищений огірок', 'огірок без шкірки'],
+  'spices, pepper, black':            ['black pepper', 'ground black pepper', 'pepper black', 'чорний перець', 'перець чорний', 'мелений чорний перець', 'чорний мелений перець'],
   'spices, pepper, white':            ['white pepper', 'білий перець', 'перець білий'],
   'spices, pepper, red or cayenne':   ['cayenne', 'cayenne pepper', 'red pepper', 'червоний перець'],
-  'spices, cinnamon, ground':         ['cinnamon', 'кориця', 'корица', 'korica', 'koritsia'],
+  'spices, cinnamon, ground':         ['cinnamon', 'ground cinnamon', 'кориця', 'мелена кориця', 'кориця мелена', 'корица', 'korica', 'koritsia'],
   'spices, turmeric, ground':         ['turmeric', 'куркума', 'kurkuma'],
   'spices, paprika':                  ['paprika', 'паприка'],
   'spices, oregano, dried':           ['oregano', 'орегано'],
