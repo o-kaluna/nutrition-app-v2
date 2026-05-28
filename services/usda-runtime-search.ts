@@ -209,7 +209,20 @@ function ingredientBias(nameTokens: string[], queryTokens: string[]): number {
   }
   if (penalty > 0.45) penalty = 0.45;
 
-  return bonus - penalty;
+  // Penalize each non-trivial variant token that is absent from the query.
+  // "Cucumber, peeled, raw" vs query "cucumber": "peeled" → -0.15.
+  // "Cucumber, raw" vs query "cucumber": "raw" is in INGREDIENT_HINTS → skipped.
+  // This makes generic queries prefer plain/base foods over modified variants.
+  // Tokens ≤ 2 chars ("or", "as") and INGREDIENT_HINTS tokens are never penalized.
+  let variantPenalty = 0;
+  for (const t of nameTokens) {
+    if (t.length > 2 && !queryTokens.includes(t) && !INGREDIENT_HINTS.has(t)) {
+      variantPenalty += 0.15;
+      if (variantPenalty >= 0.30) break;
+    }
+  }
+
+  return bonus - penalty - variantPenalty;
 }
 
 function hasCompositeHints(nameTokens: string[], queryTokens: string[]): boolean {
@@ -224,6 +237,24 @@ function isIngredientCandidate(nameTokens: string[], queryTokens: string[]): boo
   }
   if (nameTokens.some((t) => INGREDIENT_HINTS.has(t))) return true;
   return false;
+}
+
+// Rank a results array so that the best match for rawQuery comes first.
+// Used by searchUsdaRuntimeSafe to give Food Search a quality-sorted list.
+function rankByQuery(foods: FoodItem[], rawQuery: string): FoodItem[] {
+  if (foods.length <= 1) return foods;
+  const variants = buildQueryVariants(rawQuery);
+  if (variants.length === 0) return foods;
+  const queryTokens = tokenize(normalizeQuery(rawQuery));
+  return [...foods]
+    .map((food) => {
+      const name = normalizeQuery(food.canonicalName);
+      const base = Math.max(...variants.map((v) => scoreCandidateName(name, v)));
+      const nameTokens = tokenize(name);
+      return { food, score: base + ingredientBias(nameTokens, queryTokens) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.food);
 }
 
 function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem | null {
@@ -361,7 +392,7 @@ export async function searchUsdaRuntimeSafe(
       .filter((f) => !CORE_FOOD_NAMES.has(f.canonicalName.toLowerCase()));
     if (DEBUG_USDA) console.log('[usda-runtime] filtered count', filtered.length);
 
-    return { foods: filtered.slice(0, limit) };
+    return { foods: rankByQuery(filtered, query).slice(0, limit) };
   } catch (err) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
     if (__DEV__) console.warn('[usda-runtime] fetch error:', isAbort ? 'timeout' : err);
