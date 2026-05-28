@@ -194,6 +194,26 @@ function scoreCandidateName(name: string, query: string): number {
   return 0;
 }
 
+function searchableNames(food: FoodItem): string[] {
+  return Array.from(new Set([
+    food.canonicalName,
+    food.displayName,
+    ...(food.aliases ?? []),
+  ].map(normalizeQuery).filter((name) => name.length > 0)));
+}
+
+function bestSearchableNameScore(food: FoodItem, variants: string[], queryTokens: string[], allQueryTokens: string[]) {
+  let best: { score: number; nameTokens: string[] } | null = null;
+  for (const name of searchableNames(food)) {
+    const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
+    if (baseScore <= 0) continue;
+    const nameTokens = tokenize(name);
+    const score = baseScore + ingredientBias(nameTokens, queryTokens, allQueryTokens);
+    if (!best || score > best.score) best = { score, nameTokens };
+  }
+  return best;
+}
+
 function isIngredientQuery(queryTokens: string[]): boolean {
   if (queryTokens.length === 0) return false;
   if (queryTokens.some((t) => COMPOSITE_HINTS.has(t))) return false;
@@ -271,10 +291,8 @@ function rankByQuery(foods: FoodItem[], rawQuery: string): FoodItem[] {
   const allQueryTokens = buildAllQueryTokens(queryTokens, variants);
   return [...foods]
     .map((food) => {
-      const name = normalizeQuery(food.canonicalName);
-      const base = Math.max(...variants.map((v) => scoreCandidateName(name, v)));
-      const nameTokens = tokenize(name);
-      return { food, score: base + ingredientBias(nameTokens, queryTokens, allQueryTokens) };
+      const best = bestSearchableNameScore(food, variants, queryTokens, allQueryTokens);
+      return { food, score: best?.score ?? 0 };
     })
     .sort((a, b) => b.score - a.score)
     .map((item) => item.food);
@@ -291,12 +309,9 @@ function pickBestUsdaCandidate(results: FoodItem[], rawQuery: string): FoodItem 
 
   const scored = results
     .map((food) => {
-      const name = normalizeQuery(food.canonicalName);
-      const baseScore = Math.max(...variants.map((variant) => scoreCandidateName(name, variant)));
-      if (baseScore <= 0) return null;
-      const nameTokens = tokenize(name);
-      const score = baseScore + ingredientBias(nameTokens, queryTokens, allQueryTokens);
-      return { food, score, nameTokens };
+      const best = bestSearchableNameScore(food, variants, queryTokens, allQueryTokens);
+      if (!best) return null;
+      return { food, score: best.score, nameTokens: best.nameTokens };
     })
     .filter((item): item is { food: FoodItem; score: number; nameTokens: string[] } => item !== null);
 
