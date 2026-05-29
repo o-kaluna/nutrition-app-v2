@@ -308,6 +308,23 @@ function variantByFat(seed: FoodItem, fatPct: number): FoodItem | null {
   );
 }
 
+// Presentation helper: if a cooked state is detected but the matched food is a raw/dry variant,
+// adjust the displayName to reflect cooked so the review UI does not show "raw" when cooked is intended.
+function presentCookState(food: FoodItem, state: CookState): FoodItem {
+  if (state !== 'cooked') return food;
+  const label = food.displayName;
+  if (/raw/i.test(label)) {
+    return { ...food, displayName: label.replace(/raw/i, 'cooked') };
+  }
+  if (/dry|uncooked/i.test(label)) {
+    return { ...food, displayName: label.replace(/dry|uncooked/i, 'cooked') };
+  }
+  if (!/cooked|boiled|fried/i.test(label)) {
+    return { ...food, displayName: `${label} (cooked)` };
+  }
+  return food;
+}
+
 // ─── Main segment parser ──────────────────────────────────────────────────────
 
 export function parseMealSegment(raw: string): ParsedSegment {
@@ -331,7 +348,8 @@ export function parseMealSegment(raw: string): ParsedSegment {
     const base =
       resolveLocal(name, { cookState: state })?.food ??
       (name.includes(' ') ? null : resolveFood(name, state));
-    return fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
+    const fatAdjusted = fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
+    return fatAdjusted ? presentCookState(fatAdjusted, state) : null;
   };
 
   // ── Pass 1: explicit unit anywhere in the segment ──────────────────────────
