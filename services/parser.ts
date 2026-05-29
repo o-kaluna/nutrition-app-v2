@@ -15,6 +15,27 @@ export interface ParsedSegment {
   cookState: CookState;
 }
 
+// ─── Lookup normalization ─────────────────────────────────────────────────────
+// Strips quantities, units, percentages, cook-state/prep tokens from the front of
+// a phrase to recover the base food name for lookup while keeping parseMealSegment
+// cooking state detection intact.
+
+function normalizeLookupName(name: string): string {
+  const lower = name.toLowerCase();
+  const withoutPercent = lower.replace(/\b\d+(?:[.,]\d+)?\s*%/g, ' ');
+  const withoutQtyUnit = withoutPercent.replace(QTY_UNIT_RE, ' ');
+  const withoutBareNums = withoutQtyUnit.replace(/\b\d+(?:[.,]\d+)?\b/g, ' ');
+  const tokens = withoutBareNums.split(/\s+/).filter(Boolean);
+
+  const filtered = tokens.filter((t: string, idx: number) => {
+    if (idx === 0 && (UNIT_WORDS.has(t) || PREPOSITION_TOKENS.has(t))) return false;
+    if (RAW_TERMS.has(t) || COOKED_TERMS.has(t) || OIL_TOKENS.has(t)) return false;
+    return true;
+  });
+
+  return filtered.join(' ').trim();
+}
+
 // ─── Unit map  ────────────────────────────────────────────────────────────────
 // Each key is a lowercase token; value = { base unit, multiplier to that base }
 
@@ -111,18 +132,23 @@ const PREPOSITION_TOKENS = new Set([
   'на', 'з', 'зі', 'із', 'в', 'у', 'with', 'in', 'on',
 ]);
 
+const OIL_TOKENS = new Set([
+  'олії', 'олiї', 'олію', 'оливкова', 'оливковій', 'оливкове', 'оливкової', 'оливкова', 'масло', 'маслі', 'маслом', 'oil', 'olive', 'olive oil',
+]);
+
 // ─── Cook-state vocabulary ───────────────────────────────────────────────────
 
 const RAW_TERMS = new Set([
   'сирий', 'сирого', 'сирому', 'сиру', 'сирою', 'сира', 'сире',
   'сырой', 'сырого', 'сырую', 'сырая', 'сыром',
   'raw', 'uncooked', 'fresh',
-  'сухий', 'суха', 'сухе', 'сухої', 'сухого', 'суху', // dry uncooked
+  'сухий', 'суха', 'сухе', 'сухої', 'сухого', 'суху', 'сухою', 'сухих', // dry uncooked
 ]);
 
 const COOKED_TERMS = new Set([
   'варений', 'вареного', 'вареному', 'варену', 'вареною', 'варена', 'варене',
-  'варёный', 'варёного', 'варёную',
+  'вареної', 'варених', 'вареній',
+  'варёный', 'варёного', 'варёную', 'варёной', 'варёных',
   'готовий', 'готового', 'готову', 'готова',
   'приготований', 'приготованого',
   'жарений', 'жарена', 'жарене', 'жареного', 'жареної', 'жарену',
@@ -201,7 +227,11 @@ function extractCookState(phrase: string): { state: CookState; cleaned: string }
     else if (COOKED_TERMS.has(word)) state = 'cooked';
     else if (word.length > 0) remaining.push(word);
   }
-  return { state, cleaned: remaining.join(' ') };
+  const cleanedTokens =
+    state === 'unspecified'
+      ? remaining
+      : remaining.filter((t) => !PREPOSITION_TOKENS.has(t) && !OIL_TOKENS.has(t));
+  return { state, cleaned: cleanedTokens.join(' ') };
 }
 
 // ─── Food lookup ──────────────────────────────────────────────────────────────
@@ -209,12 +239,16 @@ function extractCookState(phrase: string): { state: CookState; cleaned: string }
 function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
   if (namePart.length === 0) return null;
 
+  // Strip leading qty/unit/state tokens for lookup while keeping the raw phrase intact for cooking state detection.
+  const cleanedForLookup = normalizeLookupName(namePart);
+  if (cleanedForLookup.length === 0) return null;
+
   // Expand: stem the full phrase AND each individual word
-  const phraseForms = stemWord(namePart);
-  const wordForms = namePart
+  const phraseForms = stemWord(cleanedForLookup);
+  const wordForms = cleanedForLookup
     .split(/\s+/)
-    .filter((w) => w.length > 1)
-    .flatMap(stemWord);
+    .filter((w: string) => w.length > 1)
+    .flatMap((w: string) => stemWord(w));
   const candidates = [...new Set([...phraseForms, ...wordForms])];
 
   // Collect ALL matching foods (de-duped by id) across all candidate forms
