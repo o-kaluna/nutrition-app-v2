@@ -715,6 +715,27 @@ export const CORE_FOODS: FoodItem[] = [
   // ── id 37 ─────────────────────────────────────────────────────────────────
   {
     id: '37',
+    canonicalName: 'Sour cream 20%',
+    displayName: 'Sour cream 20%',
+    brand: 'Generic',
+    sourceType: 'core',
+    caloriesPer100g: 206,
+    proteinPer100g: 2.6,
+    fatPer100g: 20.0,
+    carbsPer100g: 3.2,
+    defaultServingLabel: 'tbsp',
+    defaultServingGrams: 25,
+    aliases: ['sour cream 20%', 'smetana 20%', 'сметана 20%', 'сметана 20'],
+    micronutrientsPer100g: {
+      vitaminA_mcg: 152,
+      calcium_mg: 95,
+      potassium_mg: 98,
+      sodium_mg: 58,
+    },
+  },
+  // ── id 38 ─────────────────────────────────────────────────────────────────
+  {
+    id: '38',
     canonicalName: 'Sunflower oil',
     displayName: 'Sunflower oil',
     brand: 'Generic',
