@@ -48,6 +48,10 @@ const USDA_DISPLAY_OVERRIDES: Record<string, string> = {
   'hummus, commercial':               'Hummus',
   'chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt': 'Chickpeas, cooked',
   'lentils, mature seeds, cooked, boiled, without salt': 'Lentils, cooked',
+  'strawberries, raw':                'Strawberries',
+  'peanut butter, smooth, without salt': 'Peanut butter',
+  'corn, sweet, yellow, canned, whole kernel, drained solids': 'Corn, canned',
+  'corn, sweet, yellow, raw':         'Corn, raw',
 };
 
 // Multilingual search aliases attached to runtime USDA food objects.
@@ -85,6 +89,10 @@ const USDA_MULTILINGUAL_ALIASES: Record<string, string[]> = {
   'hummus, commercial':               ['hummus', 'хумус'],
   'chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt': ['chickpeas', 'chickpea', 'garbanzo', 'нут', 'варений нут'],
   'lentils, mature seeds, cooked, boiled, without salt': ['lentils', 'lentil', 'сочевиця', 'варена сочевиця'],
+  'strawberries, raw':                ['strawberries', 'strawberry', 'полуниця', 'полуниці', 'полуницю'],
+  'peanut butter, smooth, without salt': ['peanut butter', 'арахісова паста', 'арахісове масло'],
+  'corn, sweet, yellow, canned, whole kernel, drained solids': ['corn', 'canned corn', 'кукурудза', 'консервована кукурудза'],
+  'corn, sweet, yellow, raw':         ['corn', 'raw corn', 'кукурудза', 'свіжа кукурудза'],
 };
 
 /**

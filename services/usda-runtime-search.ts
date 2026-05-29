@@ -54,6 +54,7 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'цибуля':    'onion',
   'часник':    'garlic',
   'полуниця':  'strawberry',
+  'полуниці':  'strawberries',
   'малина':    'raspberry',
   'ананас':    'pineapple',
   'кавун':     'watermelon',
@@ -72,6 +73,8 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'чіа':       'chia seeds',
   'насіння чіа': 'chia seeds',
   'хумус':     'hummus',
+  'арахісова паста': 'peanut butter',
+  'арахісове масло': 'peanut butter',
   // ─── Spice / pepper family (multi-word) ─────────────────────────────────────
   'чорний перець':   'black pepper',
   'білий перець':    'white pepper',
@@ -99,6 +102,7 @@ const QUERY_TRANSLATIONS: Record<string, string> = {
   'груша':     'pear',
   // ─── Vegetables ──────────────────────────────────────────────────────────────
   'капуста':   'cabbage',
+  'кукурудза': 'corn',
   'помідор':   'tomato',
   'помідори':  'tomato',
   'картопля':  'potato',
