@@ -469,7 +469,7 @@ export function segmentRawInput(raw: string): string[] {
       i++;
     }
   }
-  return out;
+  return mergeTrailingTails(out);
 }
 
 // Day recap refinement: split segments like "гречка 150 грам сухої з стейком телячим 400 грам"
@@ -508,6 +508,36 @@ function refineByUnits(segment: string): string[] {
 
   if (current.length) parts.push(current.join(' '));
   return parts.length > 1 ? parts : [segment];
+}
+
+// Recovery pass: if a segment looks like a trailing quantity/unit/state tail (e.g. "грам вареної"),
+// merge it back into the previous segment so it stays with the food item.
+function mergeTrailingTails(segments: string[]): string[] {
+  const merged: string[] = [];
+  for (const seg of segments) {
+    const trimmed = seg.trim();
+    if (merged.length === 0) {
+      merged.push(trimmed);
+      continue;
+    }
+
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+    const first = tokens[0].toLowerCase();
+    const startsWithUnit = UNIT_WORDS.has(first) || first === 'kg' || first === 'кг';
+    const startsWithCook = RAW_TERMS.has(first) || COOKED_TERMS.has(first);
+    const startsWithPrep = PREPOSITION_TOKENS.has(first);
+
+    const looksLikeTail = startsWithUnit || startsWithCook || startsWithPrep;
+
+    if (looksLikeTail) {
+      const lastIdx = merged.length - 1;
+      merged[lastIdx] = `${merged[lastIdx]} ${trimmed}`.trim();
+    } else {
+      merged.push(trimmed);
+    }
+  }
+  return merged;
 }
 
 // ─── AI fallback integration point ───────────────────────────────────────────
