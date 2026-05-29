@@ -107,6 +107,10 @@ const UNIT_WORDS = new Set([
   'літр', 'літри', 'литр', 'литры', 'l', 'liter', 'liters',
 ]);
 
+const PREPOSITION_TOKENS = new Set([
+  'на', 'з', 'зі', 'із', 'в', 'у', 'with', 'in', 'on',
+]);
+
 // ─── Cook-state vocabulary ───────────────────────────────────────────────────
 
 const RAW_TERMS = new Set([
@@ -488,10 +492,15 @@ function refineByUnits(segment: string): string[] {
     const prevNumber = prev ? BARE_INT_RE.test(prev) : false;
     const prevUnit = prev ? UNIT_WORDS.has(prev.toLowerCase()) : false;
     const nextIsWord = next !== undefined && STARTS_LETTER_RE.test(next);
+    const nextLower = next?.toLowerCase() ?? '';
+    const nextIsCookOrPrep = RAW_TERMS.has(nextLower) || COOKED_TERMS.has(nextLower) || PREPOSITION_TOKENS.has(nextLower);
+    const hasFutureNumber = tokens.slice(i + 1).some((tk) => BARE_INT_RE.test(tk));
 
     // If we just saw number+unit or unit after number and the next token is a word,
-    // treat that as a boundary start for the next item.
-    if ((isUnitWord && (prevNumber || prevUnit)) && nextIsWord) {
+    // treat that as a boundary start for the next item only when the next word is
+    // not a cook-state/preposition and there is another quantity ahead (avoids
+    // orphaning tails like "грам вареної").
+    if ((isUnitWord && (prevNumber || prevUnit)) && nextIsWord && !nextIsCookOrPrep && hasFutureNumber) {
       parts.push(current.join(' '));
       current = [];
     }
