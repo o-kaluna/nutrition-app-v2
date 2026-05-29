@@ -95,12 +95,25 @@ const LIQUID_TERMS = new Set([
   'кефір', 'кефир', 'кефіру', 'кефира',
 ]);
 
+// ─── Conversational fillers to drop for day-recap text ───────────────────────────
+
+const FILLER_RE = /\b(потім|потiм|потом|далі|далi|ще|після|після цього|після того як|тоді|then|after|afterwards)\b/gi;
+
+// ─── Unit words (non-numeric) used in segmentation ──────────────────────────────
+
+const UNIT_WORDS = new Set([
+  'г', 'гр', 'гр.', 'грам', 'грама', 'грами', 'грамів', 'грамм', 'грамма', 'граммов',
+  'ml', 'мл', 'мілілітр', 'мілілітри', 'миллилитр', 'миллилитры',
+  'літр', 'літри', 'литр', 'литры', 'l', 'liter', 'liters',
+]);
+
 // ─── Cook-state vocabulary ───────────────────────────────────────────────────
 
 const RAW_TERMS = new Set([
   'сирий', 'сирого', 'сирому', 'сиру', 'сирою', 'сира', 'сире',
   'сырой', 'сырого', 'сырую', 'сырая', 'сыром',
   'raw', 'uncooked', 'fresh',
+  'сухий', 'суха', 'сухе', 'сухої', 'сухого', 'суху', // dry uncooked
 ]);
 
 const COOKED_TERMS = new Set([
@@ -108,6 +121,9 @@ const COOKED_TERMS = new Set([
   'варёный', 'варёного', 'варёную',
   'готовий', 'готового', 'готову', 'готова',
   'приготований', 'приготованого',
+  'жарений', 'жарена', 'жарене', 'жареного', 'жареної', 'жарену',
+  'смажений', 'смажена', 'смажене', 'смаженого', 'смаженої', 'смажену',
+  'fried', 'sauteed', 'grilled',
   'cooked', 'boiled', 'prepared', 'ready',
 ]);
 
@@ -420,17 +436,21 @@ function splitCompactSequence(segment: string): string[] {
 }
 
 // Splits raw Quick Meal input into individual food-item strings.
-// Step 1: explicit delimiters — comma, newline, Ukrainian/English conjunctions.
-// Step 2: compact-sequence detection per segment (handles "курка 200 рис 500").
-// Step 3: merge-pass — if segment N has no digits (pure food name) and segment
+// Step 1: clean conversational fillers (day recap friendly)
+// Step 2: explicit delimiters — comma, newline, Ukrainian/English conjunctions.
+// Step 3: compact-sequence detection per segment (handles "курка 200 рис 500").
+// Step 4: merge-pass — if segment N has no digits (pure food name) and segment
 //         N+1 is a bare number, rejoin them ("рис\n150" → "рис 150") so the
 //         explicit amount reaches Pass 2 instead of Pass 3 (defaultServingGrams).
+// Step 5: day recap boundary refinement — split when a word-only token follows a unit word/int pair.
 export function segmentRawInput(raw: string): string[] {
-  const segs = raw
-    .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+/i)
+  const cleaned = raw.replace(FILLER_RE, ' ');
+  const segs = cleaned
+    .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+|\s+потім\s+|\s+після\s+/i)
     .map((s) => s.trim())
     .filter(Boolean)
-    .flatMap(splitCompactSequence);
+    .flatMap(splitCompactSequence)
+    .flatMap(refineByUnits);
 
   const out: string[] = [];
   let i = 0;
@@ -446,6 +466,39 @@ export function segmentRawInput(raw: string): string[] {
     }
   }
   return out;
+}
+
+// Day recap refinement: split segments like "гречка 150 грам сухої з стейком телячим 400 грам"
+// into clearer boundaries by detecting a unit/number run followed by a new word-only token.
+function refineByUnits(segment: string): string[] {
+  const tokens = segment.split(/\s+/).filter(Boolean);
+  if (tokens.length < 5) return [segment];
+
+  const parts: string[] = [];
+  let current: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    current.push(t);
+
+    const next = tokens[i + 1];
+    const prev = tokens[i - 1];
+    const isNumber = BARE_INT_RE.test(t);
+    const isUnitWord = UNIT_WORDS.has(t.toLowerCase());
+    const prevNumber = prev ? BARE_INT_RE.test(prev) : false;
+    const prevUnit = prev ? UNIT_WORDS.has(prev.toLowerCase()) : false;
+    const nextIsWord = next !== undefined && STARTS_LETTER_RE.test(next);
+
+    // If we just saw number+unit or unit after number and the next token is a word,
+    // treat that as a boundary start for the next item.
+    if ((isUnitWord && (prevNumber || prevUnit)) && nextIsWord) {
+      parts.push(current.join(' '));
+      current = [];
+    }
+  }
+
+  if (current.length) parts.push(current.join(' '));
+  return parts.length > 1 ? parts : [segment];
 }
 
 // ─── AI fallback integration point ───────────────────────────────────────────
