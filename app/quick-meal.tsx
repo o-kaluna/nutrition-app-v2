@@ -13,6 +13,7 @@ import { ScreenShell } from '@/components/ui/ScreenShell';
 import { AppColors } from '@/constants/colors';
 import { Radius, Typography } from '@/constants/theme';
 import { resolveViaAI } from '@/services/ai-resolver';
+import { createExtractedMeal, createExtractionDraft, extractionDraftToDraftEntries, parsedSegmentToExtractedItem, type ExtractedItem, type ExtractionDraft, type ItemResolutionStatus } from '@/services/extraction-draft';
 import type { ParsedSegment } from '@/services/parser';
 import { parseMealSegment, segmentRawInput } from '@/services/parser';
 import { resolveUsdaFoodByNameSafe } from '@/services/usda-runtime-search';
@@ -62,6 +63,8 @@ export default function QuickMealScreen() {
   const [parsed, setParsed] = useState<ParsedSegment[] | null>(null);
   const [resolving, setResolving] = useState(false);
   const [segmentErrors, setSegmentErrors] = useState<Record<number, 'not_found' | 'lookup_failed'>>({});
+  const [segmentResolutionStatus, setSegmentResolutionStatus] = useState<Record<number, ItemResolutionStatus>>({});
+  const [extractionDraft, setExtractionDraft] = useState<ExtractionDraft | null>(null);
 
   const HINTS = [
     '2 eggs, oatmeal 80g, banana',
@@ -69,24 +72,50 @@ export default function QuickMealScreen() {
     'yogurt 250, berries 100',
   ];
 
+  function syncExtractionDraft(
+    segments: ParsedSegment[],
+    statuses: Record<number, ItemResolutionStatus>,
+    errors: Record<number, 'not_found' | 'lookup_failed'>,
+  ) {
+    const items: ExtractedItem[] = segments.map((seg, idx) => {
+      const status = statuses[idx] ?? (seg.food ? 'resolved_local' : 'unresolved');
+      return parsedSegmentToExtractedItem(seg, status, {
+        needsReview: seg.food === null || status === 'ambiguous',
+        error: errors[idx] === 'lookup_failed' ? 'unavailable' : errors[idx] === 'not_found' ? 'not_found' : undefined,
+      });
+    });
+    const meal = createExtractedMeal(items);
+    const draft = createExtractionDraft('quick_meal', text, [meal]);
+    setExtractionDraft(draft);
+    setSegmentResolutionStatus(statuses);
+  }
+
   async function handleParse() {
     const lines = segmentRawInput(text);
     if (lines.length === 0) return;
 
     const initial = lines.map(parseMealSegment);
+    const initialStatuses: Record<number, ItemResolutionStatus> = {};
+    initial.forEach((seg, idx) => {
+      if (seg.food) initialStatuses[idx] = 'resolved_local';
+      else initialStatuses[idx] = 'unresolved';
+    });
 
     if (!initial.some((s) => s.food === null)) {
       setParsed(initial);
       setSegmentErrors({});
+      syncExtractionDraft(initial, initialStatuses, {});
       return;
     }
 
     setResolving(true);
     setSegmentErrors({});
+    setExtractionDraft(null);
 
     // Map every segment; unresolved ones go through USDA then AI fallback.
     // Returns a new array — no in-place mutation.
     const errors: Record<number, 'not_found' | 'lookup_failed'> = {};
+    const statuses: Record<number, ItemResolutionStatus> = { ...initialStatuses };
     const resolved = await Promise.all(
       initial.map(async (seg, idx) => {
         if (seg.food !== null) return seg;
@@ -95,18 +124,26 @@ export default function QuickMealScreen() {
         const namePart = getNamePart(seg.raw);
         if (namePart.length >= 2) {
           const { food: usdaFood, error: usdaError } = await resolveUsdaFoodByNameSafe(namePart);
-          if (usdaFood) return { ...seg, food: usdaFood };
+          if (usdaFood) {
+            statuses[idx] = 'resolved_usda';
+            return { ...seg, food: usdaFood };
+          }
           if (usdaError) {
             errors[idx] = 'lookup_failed';
+            statuses[idx] = 'unresolved';
             return seg;
           }
         }
 
         // 2. AI alias-learning fallback (requires OpenAI key on server)
         const aiResolved = await resolveViaAI(seg.raw);
-        if (aiResolved) return parseMealSegment(seg.raw);
+        if (aiResolved) {
+          statuses[idx] = 'resolved_ai';
+          return parseMealSegment(seg.raw);
+        }
 
         errors[idx] = 'not_found';
+        statuses[idx] = 'unresolved';
         return seg;
       }),
     );
@@ -114,6 +151,7 @@ export default function QuickMealScreen() {
     setResolving(false);
     setSegmentErrors(errors);
     setParsed(resolved);
+    syncExtractionDraft(resolved, statuses, errors);
   }
 
   async function handleRetryLookupFailed() {
@@ -125,6 +163,7 @@ export default function QuickMealScreen() {
 
     setResolving(true);
     const newErrors = { ...segmentErrors };
+    const newStatuses = { ...segmentResolutionStatus };
     const newParsed = [...parsed];
 
     await Promise.all(
@@ -136,10 +175,13 @@ export default function QuickMealScreen() {
         if (usdaFood) {
           newParsed[idx] = { ...seg, food: usdaFood };
           delete newErrors[idx];
+          newStatuses[idx] = 'resolved_usda';
         } else if (usdaError) {
           newErrors[idx] = 'lookup_failed';
+          newStatuses[idx] = 'unresolved';
         } else {
           newErrors[idx] = 'not_found';
+          newStatuses[idx] = 'unresolved';
         }
       }),
     );
@@ -147,12 +189,17 @@ export default function QuickMealScreen() {
     setResolving(false);
     setParsed(newParsed);
     setSegmentErrors(newErrors);
+    syncExtractionDraft(newParsed, newStatuses, newErrors);
   }
 
   function handleConfirm() {
     if (!parsed) return;
     clearDraft();
-    parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
+    if (extractionDraft) {
+      extractionDraftToDraftEntries(extractionDraft).forEach((entry) => addToDraft(entry.food, entry.grams));
+    } else {
+      parsed.filter((p) => p.food !== null).forEach((p) => addToDraft(p.food!, p.amount));
+    }
     router.push('/meal-review');
   }
 
@@ -188,7 +235,7 @@ export default function QuickMealScreen() {
             placeholder="rice 150g, chicken 200g, salad 120g"
             placeholderTextColor={AppColors.muted}
             value={text}
-            onChangeText={(t) => { setText(t); setParsed(null); setSegmentErrors({}); }}
+            onChangeText={(t) => { setText(t); setParsed(null); setSegmentErrors({}); setExtractionDraft(null); setSegmentResolutionStatus({}); }}
             multiline
             textAlignVertical="top"
           />
@@ -198,7 +245,7 @@ export default function QuickMealScreen() {
               <TouchableOpacity
                 key={h}
                 style={styles.chip}
-                onPress={() => { setText(h); setParsed(null); setSegmentErrors({}); }}
+                onPress={() => { setText(h); setParsed(null); setSegmentErrors({}); setExtractionDraft(null); setSegmentResolutionStatus({}); }}
               >
                 <Text style={styles.chipText}>{h}</Text>
               </TouchableOpacity>
@@ -284,7 +331,7 @@ export default function QuickMealScreen() {
         {parsed !== null && (
           <TouchableOpacity
             style={styles.buttonOutline}
-            onPress={() => setParsed(null)}
+            onPress={() => { setParsed(null); setExtractionDraft(null); setSegmentResolutionStatus({}); }}
             activeOpacity={0.8}
           >
             <Text style={styles.buttonOutlineText}>Edit text</Text>
