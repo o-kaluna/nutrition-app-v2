@@ -649,7 +649,7 @@ export const CORE_FOODS: FoodItem[] = [
   {
     id: '34',
     canonicalName: 'Pork, lean, raw',
-    displayName: 'Pork, lean',
+    displayName: 'Pork',
     brand: 'Generic',
     sourceType: 'core',
     caloriesPer100g: 143,

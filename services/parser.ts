@@ -233,17 +233,24 @@ function resolveFood(namePart: string, cookState: CookState): FoodItem | null {
 }
 
 // ─── Fat-percent variant selector ───────────────────────────────────────────
-// When the user appends a fat-percent hint (e.g. "молоко 500 2.5%"), find all
-// mockFoods that share the same base-name word and pick the closest fat match.
+// When the user appends a fat-percent hint (e.g. "молоко 500 2.5%"), only allow
+// an exact/safe match within the same local family. Do NOT silently remap
+// "20%" to "15%" or any other nearest-fat sibling.
 
-function variantByFat(seed: FoodItem, fatPct: number): FoodItem {
+const FAT_MATCH_EPSILON = 0.05;
+
+function variantByFat(seed: FoodItem, fatPct: number): FoodItem | null {
   const baseWord = seed.canonicalName.toLowerCase().split(/[\s,]/)[0];
   const siblings = mockFoods.filter(
     (f) => f.canonicalName.toLowerCase().split(/[\s,]/)[0] === baseWord,
   );
-  if (siblings.length <= 1) return seed;
-  return siblings.reduce((best, f) =>
-    Math.abs(f.fatPer100g - fatPct) < Math.abs(best.fatPer100g - fatPct) ? f : best,
+  if (siblings.length <= 1) {
+    return Math.abs(seed.fatPer100g - fatPct) <= FAT_MATCH_EPSILON ? seed : null;
+  }
+
+  return (
+    siblings.find((f) => Math.abs(f.fatPer100g - fatPct) <= FAT_MATCH_EPSILON) ??
+    null
   );
 }
 

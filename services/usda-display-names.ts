@@ -42,7 +42,7 @@ const USDA_DISPLAY_OVERRIDES: Record<string, string> = {
   'spices, mustard seed, yellow':     'Mustard seed',
   'spices, nutmeg, ground':           'Nutmeg',
   'spices, cloves, ground':           'Cloves',
-  'fish, tuna, light, canned in water, drained solids': 'Tuna, canned in water',
+  'fish, tuna, light, canned in water, drained solids': 'Tuna',
   'cheese, feta':                     'Feta cheese',
   'seeds, chia seeds, dried':         'Chia seeds',
   'hummus, commercial':               'Hummus',
