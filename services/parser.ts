@@ -20,8 +20,12 @@ export interface ParsedSegment {
 // a phrase to recover the base food name for lookup while keeping parseMealSegment
 // cooking state detection intact.
 
+function stripTrailingPunctuation(text: string): string {
+  return text.replace(/[.,;:]+$/g, '');
+}
+
 function normalizeLookupName(name: string): string {
-  const lower = name.toLowerCase();
+  const lower = stripTrailingPunctuation(name.toLowerCase());
   const withoutPercent = lower.replace(/\b\d+(?:[.,]\d+)?\s*%/g, ' ');
   const withoutQtyUnit = withoutPercent.replace(QTY_UNIT_RE, ' ');
   const withoutBareNums = withoutQtyUnit.replace(/\b\d+(?:[.,]\d+)?\b/g, ' ');
@@ -330,14 +334,15 @@ function presentCookState(food: FoodItem, state: CookState): FoodItem {
 export function parseMealSegment(raw: string): ParsedSegment {
   const s = raw.trim();
   const sl = s.toLowerCase();
+  const slBase = stripTrailingPunctuation(sl);
 
   // ── Pre-pass: extract fat-percent modifier (e.g. "2.5%", "1%") ──────────────
   // Strip it from the working string so it doesn't confuse quantity parsing.
-  const fatPctMatch = sl.match(/\b(\d+(?:[.,]\d+)?)\s*%/);
+  const fatPctMatch = slBase.match(/\b(\d+(?:[.,]\d+)?)\s*%/);
   const fatPct = fatPctMatch ? parseFloat(fatPctMatch[1].replace(',', '.')) : null;
   const slWork = fatPctMatch
-    ? (sl.slice(0, fatPctMatch.index!) + sl.slice(fatPctMatch.index! + fatPctMatch[0].length)).trim()
-    : sl;
+    ? (slBase.slice(0, fatPctMatch.index!) + slBase.slice(fatPctMatch.index! + fatPctMatch[0].length)).trim()
+    : slBase;
 
   // Helper: shared local resolver is the primary deterministic path.
   // resolveFood (word-level heuristic) is skipped for multi-word names: it splits the
@@ -364,7 +369,8 @@ export function parseMealSegment(raw: string): ParsedSegment {
         slWork.slice(unitMatch.index + unitMatch[0].length)
       ).trim();
       const { state, cleaned } = extractCookState(rawName);
-      return { raw, food: resolve(cleaned, state), amount, unit: def.base, cookState: state };
+      const effectiveState: CookState = state === 'unspecified' ? 'cooked' : state;
+      return { raw, food: resolve(cleaned, effectiveState), amount, unit: def.base, cookState: effectiveState };
     }
   }
 
@@ -390,6 +396,7 @@ export function parseMealSegment(raw: string): ParsedSegment {
 
       const effectiveNumVal = parseFloat(effectiveNumStr);
       const { state, cleaned } = extractCookState(rawName);
+      const effectiveState: CookState = state === 'unspecified' ? 'cooked' : state;
       const isDecimal = effectiveNumStr.includes('.');
       const isLiquid =
         LIQUID_TERMS.has(cleaned) ||
@@ -409,14 +416,15 @@ export function parseMealSegment(raw: string): ParsedSegment {
         amount = Math.round(effectiveNumVal);
       }
 
-      return { raw, food: resolve(cleaned, state), amount, unit, cookState: state };
+      return { raw, food: resolve(cleaned, effectiveState), amount, unit, cookState: effectiveState };
     }
   }
 
   // ── Pass 3: no number — food only, use default serving ────────────────────
   const { state, cleaned } = extractCookState(slWork);
-  const food = resolve(cleaned, state);
-  return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g', cookState: state };
+  const effectiveState: CookState = state === 'unspecified' ? 'cooked' : state;
+  const food = resolve(cleaned, effectiveState);
+  return { raw, food, amount: food?.defaultServingGrams ?? 100, unit: 'g', cookState: effectiveState };
 }
 
 // ─── Compact one-line segmentation ───────────────────────────────────────────
@@ -500,10 +508,11 @@ function splitCompactSequence(segment: string): string[] {
 //         explicit amount reaches Pass 2 instead of Pass 3 (defaultServingGrams).
 // Step 5: day recap boundary refinement — split when a word-only token follows a unit word/int pair.
 export function segmentRawInput(raw: string): string[] {
-  const cleaned = raw.replace(FILLER_RE, ' ');
+  const cleaned = stripTrailingPunctuation(raw.replace(FILLER_RE, ' '));
   const segs = cleaned
     .split(/,|\n|\s+і\s+|\s+та\s+|\s+and\s+|\s+потім\s+|\s+після\s+/i)
     .map((s) => s.trim())
+    .map(stripTrailingPunctuation)
     .filter(Boolean)
     .flatMap(splitCompactSequence)
     .flatMap(refineByUnits);
