@@ -144,9 +144,11 @@ const OIL_TOKENS = new Set([
 
 const RAW_TERMS = new Set([
   'сирий', 'сирого', 'сирому', 'сиру', 'сирою', 'сира', 'сире',
+  'сирі', 'сирих', 'сирої',
   'сырой', 'сырого', 'сырую', 'сырая', 'сыром',
   'raw', 'uncooked', 'fresh',
   'сухий', 'суха', 'сухе', 'сухої', 'сухого', 'суху', 'сухою', 'сухих', // dry uncooked
+  'сухі',
 ]);
 
 const COOKED_TERMS = new Set([
@@ -312,20 +314,32 @@ function variantByFat(seed: FoodItem, fatPct: number): FoodItem | null {
   );
 }
 
-// Presentation helper: if a cooked state is detected but the matched food is a raw/dry variant,
-// adjust the displayName to reflect cooked so the review UI does not show "raw" when cooked is intended.
-function presentCookState(food: FoodItem, state: CookState): FoodItem {
-  if (state !== 'cooked') return food;
+// Presentation helper: align display name with detected cook state without altering nutrition.
+function presentState(food: FoodItem, state: CookState): FoodItem {
   const label = food.displayName;
-  if (/raw/i.test(label)) {
-    return { ...food, displayName: label.replace(/raw/i, 'cooked') };
+  if (state === 'cooked') {
+    if (/raw/i.test(label)) {
+      return { ...food, displayName: label.replace(/raw/i, 'cooked') };
+    }
+    if (/dry|uncooked/i.test(label)) {
+      return { ...food, displayName: label.replace(/dry|uncooked/i, 'cooked') };
+    }
+    if (!/cooked|boiled|fried/i.test(label)) {
+      return { ...food, displayName: `${label} (cooked)` };
+    }
+    return food;
   }
-  if (/dry|uncooked/i.test(label)) {
-    return { ...food, displayName: label.replace(/dry|uncooked/i, 'cooked') };
+
+  if (state === 'raw') {
+    if (/cooked|boiled|fried/i.test(label)) {
+      return { ...food, displayName: label.replace(/cooked|boiled|fried/gi, 'raw') };
+    }
+    if (!/raw|uncooked|dry/i.test(label)) {
+      return { ...food, displayName: `${label} (raw)` };
+    }
+    return food;
   }
-  if (!/cooked|boiled|fried/i.test(label)) {
-    return { ...food, displayName: `${label} (cooked)` };
-  }
+
   return food;
 }
 
@@ -354,7 +368,7 @@ export function parseMealSegment(raw: string): ParsedSegment {
       resolveLocal(name, { cookState: state })?.food ??
       (name.includes(' ') ? null : resolveFood(name, state));
     const fatAdjusted = fatPct !== null && base !== null ? variantByFat(base, fatPct) : base;
-    return fatAdjusted ? presentCookState(fatAdjusted, state) : null;
+    return fatAdjusted ? presentState(fatAdjusted, state) : null;
   };
 
   // ── Pass 1: explicit unit anywhere in the segment ──────────────────────────
